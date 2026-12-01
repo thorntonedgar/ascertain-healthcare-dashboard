@@ -281,4 +281,76 @@ describe('Ascertain Health UI workflows', () => {
     await user.type(globalSearch, 'MRN-10001{Enter}');
     expect(await screen.findByRole('heading', { name: 'Patient Roster' })).toBeInTheDocument();
   });
+
+  it('renders AI Clinical Operations Queue and dispatches + approves escalated job', async () => {
+    const user = userEvent.setup();
+    const escalatedTask = {
+      id: 'task-1',
+      patient_id: 'pat-1',
+      patient_name: 'Elena Vance',
+      patient_mrn: 'MRN-10001',
+      workflow_type: 'prior_auth' as const,
+      payer_name: 'Aetna Commercial',
+      procedure_or_service: 'MRI Brain with contrast',
+      clinical_context: '',
+      status: 'escalated' as const,
+      confidence_score: 0.72,
+      icd10_codes: ['I10 — Essential hypertension'],
+      cpt_codes: ['70553 — MRI with contrast'],
+      guardrail_flags: ['Critical acuity patient — requires clinician co-signature'],
+      escalation_reason: 'Critical acuity patient',
+      output_artifact: '1. Clinical Justification\nMedical necessity verified.',
+      source: 'llm' as const,
+      model: 'gemini-2.5-flash',
+      queued_at: '2026-12-01T11:00:00Z',
+      started_at: '2026-12-01T11:00:01Z',
+      completed_at: '2026-12-01T11:00:03Z',
+    };
+
+    vi.spyOn(api, 'listAgentTasks').mockResolvedValue([escalatedTask]);
+    vi.spyOn(api, 'enqueueAgentTask').mockResolvedValue(escalatedTask);
+    vi.spyOn(api, 'approveAgentTask').mockResolvedValue({ ...escalatedTask, status: 'completed' });
+
+    renderWithProviders(<AppRoutes />, ['/agents']);
+
+    expect(
+      await screen.findByRole('heading', { name: /ai clinical operations queue/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/Escalated for Review/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /enqueue agent job/i }));
+    await waitFor(() => expect(api.enqueueAgentTask).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: /approve & clear escalation/i }));
+    await waitFor(() => expect(api.approveAgentTask).toHaveBeenCalledWith('task-1'));
+  });
+
+  it('renders interactive System Design Architecture page with live telemetry', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'getSystemTelemetry').mockResolvedValue({
+      api_status: 'ok',
+      database_status: 'connected',
+      redis_status: 'connected',
+      redis_queue_depth: 0,
+      llm_provider: 'gemini',
+      llm_model: 'gemini-2.5-flash',
+      llm_configured: true,
+      total_patients: 120,
+      total_notes: 286,
+      agent_tasks_total: 2,
+      agent_tasks_queued: 0,
+      agent_tasks_escalated: 1,
+      agent_tasks_completed: 1,
+    });
+
+    renderWithProviders(<AppRoutes />, ['/architecture']);
+
+    expect(
+      await screen.findByRole('heading', { name: /system design & live architecture/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('gemini-2.5-flash')).toBeInTheDocument();
+
+    await user.click(screen.getByText('Redis 7 Cache & Queue'));
+    expect(screen.getByText(/Caching & Messaging Tier/i)).toBeInTheDocument();
+  });
 });

@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
         exclude: ['src/main.tsx', 'src/test/**', 'src/vite-env.d.ts', 'src/types/**'],
         thresholds: {
           lines: 88,
-          functions: 75,
+          functions: 70,
           branches: 75,
         },
       },

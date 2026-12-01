@@ -1,8 +1,10 @@
 import {
   Activity,
+  Bot,
   LayoutDashboard,
   Menu,
   Moon,
+  Network,
   Plus,
   Search,
   Sun,
@@ -17,6 +19,8 @@ import { useTheme } from '../context/ThemeContext';
 const navItems = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/patients', label: 'Patients', icon: Users, end: false },
+  { to: '/agents', label: 'AI Agents', icon: Bot, end: false },
+  { to: '/architecture', label: 'Architecture', icon: Network, end: false },
 ];
 
 export function AppLayout() {

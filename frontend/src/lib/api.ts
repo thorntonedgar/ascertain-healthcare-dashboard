@@ -1,4 +1,6 @@
 import type {
+  AgentTask,
+  AgentTaskCreatePayload,
   ApiErrorDetail,
   ApiErrorEnvelope,
   ClinicalNote,
@@ -10,6 +12,7 @@ import type {
   PatientListResponse,
   PatientStats,
   PatientSummary,
+  SystemTelemetry,
 } from '../types/patient';
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
@@ -149,5 +152,34 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ raw_note: rawNote, category }),
     });
+  },
+
+  listAgentTasks(params?: { patient_id?: string; status?: string }): Promise<AgentTask[]> {
+    const search = new URLSearchParams();
+    if (params?.patient_id) search.set('patient_id', params.patient_id);
+    if (params?.status) search.set('status', params.status);
+    const qs = search.toString();
+    return request<AgentTask[]>(`/agents/tasks${qs ? `?${qs}` : ''}`);
+  },
+
+  enqueueAgentTask(payload: AgentTaskCreatePayload): Promise<AgentTask> {
+    return request<AgentTask>('/agents/tasks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  approveAgentTask(taskId: string): Promise<AgentTask> {
+    return request<AgentTask>(`/agents/tasks/${encodeURIComponent(taskId)}/approve`, {
+      method: 'POST',
+    });
+  },
+
+  getPatientFhir(patientId: string): Promise<Record<string, unknown>> {
+    return request<Record<string, unknown>>(`/patients/${encodeURIComponent(patientId)}/fhir`);
+  },
+
+  getSystemTelemetry(): Promise<SystemTelemetry> {
+    return request<SystemTelemetry>('/system/telemetry');
   },
 };

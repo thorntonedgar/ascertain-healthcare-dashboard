@@ -1,4 +1,4 @@
-import { ArrowLeft, Calendar, Mail, MapPin, Pencil, Phone, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bot, Calendar, Download, Mail, MapPin, Pencil, Phone, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -8,6 +8,7 @@ import { PatientSummaryPanel } from '../components/PatientSummaryPanel';
 import { StatusBadge } from '../components/StatusBadge';
 import { useToast } from '../context/ToastContext';
 import { useDeletePatient, usePatient } from '../hooks/usePatients';
+import { api } from '../lib/api';
 import { formatDate } from '../lib/format';
 
 export default function PatientDetailPage() {
@@ -26,6 +27,23 @@ export default function PatientDetailPage() {
       navigate('/patients', { replace: true });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Unable to delete patient.', 'error');
+    }
+  };
+
+  const handleExportFhir = async () => {
+    if (!patient) return;
+    try {
+      const bundle = await api.getPatientFhir(patient.id);
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/fhir+json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${patient.mrn}-fhir-r4-bundle.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      pushToast(`Exported HL7 FHIR R4 Bundle for ${patient.mrn}.`, 'success');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to export FHIR bundle.', 'error');
     }
   };
 
@@ -91,6 +109,23 @@ export default function PatientDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/agents?patientId=${patient.id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+            >
+              <Bot className="h-3.5 w-3.5" />
+              Prior Auth Agent
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => void handleExportFhir()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              FHIR R4
+            </button>
+
             <Link
               to={`/patients/${patient.id}/edit`}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"

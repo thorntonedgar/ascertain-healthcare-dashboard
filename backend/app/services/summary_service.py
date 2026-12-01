@@ -113,7 +113,7 @@ async def _call_gemini(prompt: str, settings: Settings) -> tuple[str, str]:
             params={"key": settings.gemini_api_key},
             json={
                 "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400},
+                "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1024},
             },
         )
         response.raise_for_status()

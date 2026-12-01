@@ -1,5 +1,6 @@
 """SQLAlchemy ORM models."""
 
+from app.models.agent_task import AgentTask, AgentTaskStatus, AgentWorkflowType
 from app.models.patient import (
     BloodType,
     NoteCategory,
@@ -9,6 +10,9 @@ from app.models.patient import (
 )
 
 __all__ = [
+    "AgentTask",
+    "AgentTaskStatus",
+    "AgentWorkflowType",
     "BloodType",
     "NoteCategory",
     "Patient",

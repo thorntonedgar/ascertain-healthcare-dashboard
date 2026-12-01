@@ -26,7 +26,8 @@ async def test_readiness_unhealthy_database(client: AsyncClient) -> None:
     with patch("app.api.health.check_db_health", new=AsyncMock(return_value=False)):
         res = await client.get("/health/ready")
         assert res.status_code == 503
-        assert res.json() == {"status": "degraded", "database": "unreachable"}
+        assert res.json()["status"] == "degraded"
+        assert res.json()["database"] == "unreachable"
 
 
 async def test_check_db_health_handles_exception() -> None:

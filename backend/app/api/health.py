@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import check_db_health, get_db
+from app.core.redis_client import check_redis_health
 
 router = APIRouter(tags=["Health"])
 
@@ -18,10 +19,20 @@ async def health_check() -> dict[str, str]:
 async def readiness_check(
     response: Response,
     db: AsyncSession = Depends(get_db),
-) -> dict[str, str]:
-    """Readiness probe verifying PostgreSQL connectivity."""
+) -> dict[str, object]:
+    """Readiness probe verifying PostgreSQL and Redis connectivity."""
     healthy = await check_db_health(db)
+    redis_ok, queue_depth = await check_redis_health()
     if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"status": "degraded", "database": "unreachable"}
-    return {"status": "ok", "database": "connected"}
+        return {
+            "status": "degraded",
+            "database": "unreachable",
+            "redis": "connected" if redis_ok else "unavailable",
+        }
+    return {
+        "status": "ok",
+        "database": "connected",
+        "redis": "connected" if redis_ok else "unavailable",
+        "queue_depth": queue_depth,
+    }

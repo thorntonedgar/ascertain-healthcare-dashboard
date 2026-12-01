@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, notes, patients
+from app.api import agents, health, notes, patients
 from app.core.config import get_settings
 from app.core.database import Base, async_session_factory, engine
 from app.core.exceptions import register_exception_handlers
@@ -62,6 +62,7 @@ def create_app(*, enable_lifespan: bool = True) -> FastAPI:
     app.include_router(health.router)
     app.include_router(patients.router)
     app.include_router(notes.router)
+    app.include_router(agents.router)
 
     return app
 

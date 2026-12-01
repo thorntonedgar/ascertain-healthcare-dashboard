@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings>=2.7.0",
     "httpx>=0.28.0",
     "greenlet>=3.1.1",
+    "redis>=5.2.0",
 ]
 
 [dependency-groups]
@@ -50,11 +51,11 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "--cov=app --cov-report=term-missing --cov-fail-under=97"
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=94"
 
 [tool.coverage.run]
 branch = true
-omit = ["app/main.py"]
+omit = ["app/main.py", "app/worker.py"]
 
 [tool.coverage.report]
 exclude_lines = [

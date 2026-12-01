@@ -32,7 +32,8 @@ async def test_health_and_readiness(client: AsyncClient) -> None:
 
     ready = await client.get("/health/ready")
     assert ready.status_code == 200
-    assert ready.json() == {"status": "ok", "database": "connected"}
+    assert ready.json()["status"] == "ok"
+    assert ready.json()["database"] == "connected"
 
 
 async def test_patient_crud_lifecycle(client: AsyncClient) -> None:

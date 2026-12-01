@@ -10,6 +10,8 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const PatientsPage = lazy(() => import('./pages/PatientsPage'));
 const PatientDetailPage = lazy(() => import('./pages/PatientDetailPage'));
 const PatientFormPage = lazy(() => import('./pages/PatientFormPage'));
+const AgentsPage = lazy(() => import('./pages/AgentsPage'));
+const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function RouteFallback() {
@@ -31,6 +33,8 @@ export function AppRoutes() {
           <Route path="patients/new" element={<PatientFormPage />} />
           <Route path="patients/:id" element={<PatientDetailPage />} />
           <Route path="patients/:id/edit" element={<PatientFormPage />} />
+          <Route path="agents" element={<AgentsPage />} />
+          <Route path="architecture" element={<ArchitecturePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

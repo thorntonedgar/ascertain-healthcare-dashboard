@@ -1,7 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, type PatientQueryParams } from '../lib/api';
-import type { NoteCategory, NoteCreatePayload, PatientFormPayload } from '../types/patient';
+import type {
+  AgentTaskCreatePayload,
+  NoteCategory,
+  NoteCreatePayload,
+  PatientFormPayload,
+} from '../types/patient';
 
 export const queryKeys = {
   stats: ['patients', 'stats'] as const,
@@ -9,6 +14,8 @@ export const queryKeys = {
   detail: (id: string) => ['patients', 'detail', id] as const,
   notes: (id: string) => ['patients', 'notes', id] as const,
   summary: (id: string) => ['patients', 'summary', id] as const,
+  agentTasks: (patientId?: string) => ['agents', 'tasks', patientId ?? 'all'] as const,
+  telemetry: ['system', 'telemetry'] as const,
 };
 
 export function usePatientStats() {
@@ -113,5 +120,49 @@ export function useAssistNote(patientId: string) {
   return useMutation({
     mutationFn: ({ rawNote, category }: { rawNote: string; category: NoteCategory }) =>
       api.assistNote(patientId, rawNote, category),
+  });
+}
+
+export function useAgentTasks(patientId?: string) {
+  return useQuery({
+    queryKey: queryKeys.agentTasks(patientId),
+    queryFn: () => api.listAgentTasks(patientId ? { patient_id: patientId } : undefined),
+    refetchInterval: (query) => {
+      const tasks = query.state.data;
+      if (tasks?.some((t) => t.status === 'queued' || t.status === 'processing')) {
+        return 1500;
+      }
+      return 10_000;
+    },
+  });
+}
+
+export function useEnqueueAgentTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AgentTaskCreatePayload) => api.enqueueAgentTask(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['agents'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.telemetry });
+    },
+  });
+}
+
+export function useApproveAgentTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => api.approveAgentTask(taskId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['agents'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.telemetry });
+    },
+  });
+}
+
+export function useSystemTelemetry() {
+  return useQuery({
+    queryKey: queryKeys.telemetry,
+    queryFn: () => api.getSystemTelemetry(),
+    refetchInterval: 5_000,
   });
 }

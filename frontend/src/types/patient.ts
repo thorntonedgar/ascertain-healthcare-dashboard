@@ -118,3 +118,54 @@ export interface ApiErrorEnvelope {
     request_id?: string | null;
   };
 }
+
+export type AgentWorkflowType = 'prior_auth' | 'referral' | 'eligibility' | 'chart_audit';
+
+export type AgentTaskStatus = 'queued' | 'processing' | 'completed' | 'escalated' | 'failed';
+
+export interface AgentTask {
+  id: string;
+  patient_id: string;
+  patient_name: string | null;
+  patient_mrn: string | null;
+  workflow_type: AgentWorkflowType;
+  payer_name: string;
+  procedure_or_service: string;
+  clinical_context: string;
+  status: AgentTaskStatus;
+  confidence_score: number | null;
+  icd10_codes: string[];
+  cpt_codes: string[];
+  guardrail_flags: string[];
+  escalation_reason: string | null;
+  output_artifact: string | null;
+  source: 'llm' | 'deterministic' | null;
+  model: string | null;
+  queued_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface AgentTaskCreatePayload {
+  patient_id: string;
+  workflow_type: AgentWorkflowType;
+  payer_name: string;
+  procedure_or_service: string;
+  clinical_context?: string;
+}
+
+export interface SystemTelemetry {
+  api_status: string;
+  database_status: string;
+  redis_status: string;
+  redis_queue_depth: number;
+  llm_provider: string;
+  llm_model: string;
+  llm_configured: boolean;
+  total_patients: number;
+  total_notes: number;
+  agent_tasks_total: number;
+  agent_tasks_queued: number;
+  agent_tasks_escalated: number;
+  agent_tasks_completed: number;
+}

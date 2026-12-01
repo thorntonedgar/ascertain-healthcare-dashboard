@@ -130,6 +130,16 @@ describe('api client', () => {
     await api.addNote('p-1', { content: 'Note', category: 'progress' });
     await api.getSummary('p-1');
     await api.assistNote('p-1', 'Draft text', 'progress');
-    expect(fetchSpy).toHaveBeenCalledTimes(6);
+    await api.listAgentTasks({ patient_id: 'p-1', status: 'completed' });
+    await api.enqueueAgentTask({
+      patient_id: 'p-1',
+      workflow_type: 'prior_auth',
+      payer_name: 'Aetna',
+      procedure_or_service: 'MRI',
+    });
+    await api.approveAgentTask('t-1');
+    await api.getPatientFhir('p-1');
+    await api.getSystemTelemetry();
+    expect(fetchSpy).toHaveBeenCalledTimes(11);
   });
 });
