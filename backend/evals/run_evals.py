@@ -66,6 +66,7 @@ async def run_evaluations(*, live_llm: bool = False) -> dict[str, object]:
             patient,
             notes,
             case["procedure"],
+            case.get("workflow", "prior_auth"),
         )
         summary = await generate_patient_summary(patient, notes, settings=settings)
 

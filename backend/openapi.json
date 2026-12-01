@@ -145,10 +145,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by clinical status",
+              "description": "Filter by clinical status (case-insensitive)",
               "title": "Status"
             },
-            "description": "Filter by clinical status"
+            "description": "Filter by clinical status (case-insensitive)"
           },
           {
             "name": "blood_type",
@@ -163,10 +163,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Filter by blood type",
+              "description": "Filter by blood type (case-insensitive)",
               "title": "Blood Type"
             },
-            "description": "Filter by blood type"
+            "description": "Filter by blood type (case-insensitive)"
           },
           {
             "name": "sort_by",
@@ -886,7 +886,7 @@
           "AI Agents & Interoperability"
         ],
         "summary": "Approve Agent Task",
-        "description": "Clinician / coordinator sign-off resolving an escalated agent task.",
+        "description": "Clinician / coordinator sign-off resolving an escalated agent task.\n\nSend `icd10_codes` / `cpt_codes` to fill in codes the lookup could not map.\nUncoded prior-auth tasks return 409 `needs_manual_coding` until they have both.",
         "operationId": "approve_agent_task_agents_tasks__task_id__approve_post",
         "parameters": [
           {
@@ -899,6 +899,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentTaskApproval"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Approval"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1131,6 +1148,29 @@
   },
   "components": {
     "schemas": {
+      "AgentTaskApproval": {
+        "properties": {
+          "icd10_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Icd10 Codes"
+          },
+          "cpt_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Cpt Codes"
+          }
+        },
+        "type": "object",
+        "title": "AgentTaskApproval",
+        "description": "Optional coder-entered codes sent with a human approval.\n\nPrior-auth tasks the lookup could not code must get their missing ICD-10 or\nCPT/HCPCS codes here before they can be approved and turned into a 278."
+      },
       "AgentTaskCreate": {
         "properties": {
           "patient_id": {

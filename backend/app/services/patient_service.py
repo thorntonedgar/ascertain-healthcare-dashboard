@@ -2,14 +2,14 @@
 
 import math
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import asc, case, desc, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
-from app.models.patient import Patient, PatientNote, PatientStatus
+from app.models.patient import Patient, PatientNote, PatientStatus, age_on
 from app.schemas.patient import (
     BloodTypeCount,
     NoteCreate,
@@ -50,7 +50,7 @@ async def note_count_for(db: AsyncSession, patient_id: str) -> int:
     return (await _note_counts(db, [patient_id])).get(patient_id, 0)
 
 
-def serialize_patient(patient: Patient, note_count: int = 0) -> PatientResponse:
+def serialize_patient(patient: Patient, *, note_count: int) -> PatientResponse:
     """Convert ORM Patient to PatientResponse."""
     return PatientResponse(
         id=patient.id,
@@ -138,7 +138,7 @@ async def list_patients(
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
 
     return PatientListResponse(
-        items=[serialize_patient(p, counts.get(p.id, 0)) for p in patients],
+        items=[serialize_patient(p, note_count=counts.get(p.id, 0)) for p in patients],
         total=total,
         page=page,
         page_size=page_size,
@@ -318,11 +318,11 @@ async def get_dashboard_stats(db: AsyncSession) -> PatientStatsResponse:
     total_notes = int((await db.execute(select(func.count(PatientNote.id)))).scalar_one())
     total_patients = sum(status_counts.values())
 
-    # Age is derived from date_of_birth; average the DOBs in SQL would need
-    # dialect-specific date math, so fetch only that one column.
+    # Averaging ages in SQL needs dialect-specific date math, so fetch only the DOB
+    # column and use the same age rule (and the same "today") as Patient.age.
     dob_rows = await db.execute(select(Patient.date_of_birth))
-    today = datetime.now(UTC).date()
-    ages = [today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day)) for (dob,) in dob_rows.all()]
+    today = date.today()
+    ages = [age_on(dob, today) for (dob,) in dob_rows.all()]
     average_age = round(sum(ages) / len(ages), 1) if ages else 0.0
 
     # Priority attention queue: critical first, then follow_up, most recent visit first.
@@ -350,5 +350,5 @@ async def get_dashboard_stats(db: AsyncSession) -> PatientStatsResponse:
         average_age=average_age,
         status_breakdown=[StatusCount(status=k, count=v) for k, v in status_counts.items()],
         blood_type_breakdown=blood_breakdown,
-        attention_patients=[serialize_patient(p, attention_counts.get(p.id, 0)) for p in attention],
+        attention_patients=[serialize_patient(p, note_count=attention_counts.get(p.id, 0)) for p in attention],
     )

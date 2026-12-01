@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -19,6 +19,7 @@ from app.core.redis_client import check_redis_health, get_redis_client
 from app.models.agent_task import AgentTask
 from app.models.patient import Patient, PatientNote
 from app.schemas.agent_task import (
+    AgentTaskApproval,
     AgentTaskCreate,
     AgentTaskResponse,
     SystemTelemetryResponse,
@@ -129,10 +130,15 @@ async def get_agent_task_edi(
 @router.post("/agents/tasks/{task_id}/approve", response_model=AgentTaskResponse)
 async def approve_agent_task(
     task_id: str,
+    approval: AgentTaskApproval | None = Body(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> AgentTaskResponse:
-    """Clinician / coordinator sign-off resolving an escalated agent task."""
-    return await agent_service.approve_escalated_task(db, task_id)
+    """Clinician / coordinator sign-off resolving an escalated agent task.
+
+    Send `icd10_codes` / `cpt_codes` to fill in codes the lookup could not map.
+    Uncoded prior-auth tasks return 409 `needs_manual_coding` until they have both.
+    """
+    return await agent_service.approve_escalated_task(db, task_id, approval)
 
 
 @router.post("/agents/intake/parse")

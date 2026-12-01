@@ -9,11 +9,11 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import AppError, NotFoundError
 from app.core.redis_client import enqueue_agent_job, publish_agent_event
 from app.models.agent_task import AgentTask, AgentTaskStatus, AgentWorkflowType
 from app.models.patient import Patient, PatientNote, PatientStatus
-from app.schemas.agent_task import AgentTaskCreate, AgentTaskResponse
+from app.schemas.agent_task import AgentTaskApproval, AgentTaskCreate, AgentTaskResponse
 from app.services import patient_service
 from app.services.summary_service import _invoke_llm_if_configured
 
@@ -39,36 +39,64 @@ ICD10_MAP: dict[str, str] = {
 # Ordered CPT rules matched with whole-word regexes against the ordered service.
 # This is a demo lookup, not a coding engine: anything it cannot place is left
 # uncoded and the task is escalated for a human coder rather than guessed.
-_WITH_AND_WITHOUT = r"\bwith\s+and\s+without\s+contrast\b"
-_WITHOUT = r"\bwithout\s+contrast\b"
-_WITH = r"\bwith\s+contrast\b"
+#
+# Imaging codes depend on contrast, so `_contrast_mode` reads the order first and
+# the rule keys include the mode. An imaging order that does not say whether it
+# uses contrast is left uncoded.
+_BOTH_RE = re.compile(r"\bwith\s+and\s+without\s+(iv\s+)?contrast\b|\bw\s*/\s*wo\b|\bw\s*/\s*and\s+w\s*/\s*o\b")
+_WITHOUT_RE = re.compile(r"\bwithout\s+(iv\s+)?contrast\b|\bw\s*/\s*o\s+(iv\s+)?contrast\b|\bnon-?\s*contrast\b")
+_CONTRAST_RE = re.compile(r"\b(contrast|gadolinium|gad)\b")
+_ANGIO_RE = re.compile(r"\b(cta|mra|angiogra\w*)\b")
+_MR_RE = re.compile(r"\b(mri|mra|magnetic\s+resonance)\b")
 
-CPT_RULES: list[tuple[tuple[str, ...], str]] = [
+
+def _contrast_mode(procedure: str) -> str | None:
+    """Return 'both', 'with', 'without' or None (order does not say)."""
+    text = procedure.lower()
+    if _BOTH_RE.search(text):
+        return "both"
+    if _WITHOUT_RE.search(text):
+        return "without"
+    if _CONTRAST_RE.search(text) or _ANGIO_RE.search(text):
+        return "with"
+    return None
+
+
+# (patterns that must all match, contrast mode or "any", label or None).
+# A None label means "recognised but deliberately not coded": the task escalates.
+CPT_RULES: list[tuple[tuple[str, ...], str, str | None]] = [
+    ((r"\bmri\b", r"\bbrain\b"), "both", "70553 — MRI brain without contrast, followed by with contrast"),
+    ((r"\bmri\b", r"\bbrain\b"), "with", "70552 — MRI brain with contrast"),
+    ((r"\bmri\b", r"\bbrain\b"), "without", "70551 — MRI brain without contrast"),
+    ((r"\bct\b", r"\bchest\b"), "both", "71270 — CT thorax without contrast, followed by with contrast"),
+    ((r"\bct\b", r"\bchest\b"), "with", "71260 — CT thorax with contrast"),
+    ((r"\bct\b", r"\bchest\b"), "without", "71250 — CT thorax without contrast"),
+    ((r"\bct\b", r"\bhead\b"), "both", "70470 — CT head/brain without contrast, followed by with contrast"),
+    ((r"\bct\b", r"\bhead\b"), "with", "70460 — CT head/brain with contrast"),
+    ((r"\bct\b", r"\bhead\b"), "without", "70450 — CT head/brain without contrast"),
+    ((r"\bcardiology\b", r"\bconsult(ation)?\b"), "any", "99244 — Office consultation, moderate complexity"),
+    ((r"\b(polysomnograph\w*|sleep\s+study)\b",), "any", "95810 — Polysomnography, attended, 4+ parameters"),
+    # Transesophageal and stress echos have their own codes; send them to a coder.
+    ((r"\b(transesophageal|tee|stress)\b", r"\becho\w*\b"), "any", None),
     (
-        (r"\bmri\b", r"\bbrain\b", _WITH_AND_WITHOUT),
-        "70553 — MRI brain without contrast, followed by with contrast",
+        (r"\b(transthoracic\s+)?echocardiogra\w*\b|\becho\b",),
+        "any",
+        "93306 — Transthoracic echocardiography, complete",
     ),
-    ((r"\bmri\b", r"\bbrain\b", _WITH), "70552 — MRI brain with contrast"),
-    ((r"\bmri\b", r"\bbrain\b"), "70551 — MRI brain without contrast"),
-    (
-        (r"\bct\b", r"\bchest\b", _WITH_AND_WITHOUT),
-        "71270 — CT thorax without contrast, followed by with contrast",
-    ),
-    ((r"\bct\b", r"\bchest\b", _WITH), "71260 — CT thorax with contrast"),
-    ((r"\bct\b", r"\bchest\b"), "71250 — CT thorax without contrast"),
-    ((r"\bct\b", r"\bhead\b"), "70450 — CT head/brain without contrast"),
-    ((r"\bcardiology\b", r"\bconsult(ation)?\b"), "99244 — Office consultation, moderate complexity"),
-    ((r"\b(polysomnograph\w*|sleep\s+study)\b",), "95810 — Polysomnography, attended, 4+ parameters"),
-    ((r"\b(transthoracic\s+)?echocardiogra\w*\b|\becho\b",), "93306 — Transthoracic echocardiography, complete"),
-    ((r"\b(electrocardiogra\w*|ecg|ekg)\b",), "93000 — Electrocardiogram, 12-lead with interpretation"),
-    ((r"\bcomprehensive\s+metabolic\b|\bcmp\b",), "80053 — Comprehensive metabolic panel"),
-    ((r"\b(hba1c|a1c|hemoglobin\s+a1c)\b",), "83036 — Hemoglobin A1c"),
-    ((r"\blipid\s+panel\b",), "80061 — Lipid panel"),
+    ((r"\b(electrocardiogra\w*|ecg|ekg)\b",), "any", "93000 — Electrocardiogram, 12-lead with interpretation"),
+    ((r"\bcomprehensive\s+metabolic\b|\bcmp\b",), "any", "80053 — Comprehensive metabolic panel"),
+    ((r"\b(hba1c|a1c|hemoglobin\s+a1c)\b",), "any", "83036 — Hemoglobin A1c"),
+    ((r"\blipid\s+panel\b",), "any", "80061 — Lipid panel"),
 ]
 
 _IODINATED_ALLERGY = re.compile(r"\b(iodin\w*|iohexol|iopamidol|iodixanol|omnipaque|isovue|visipaque)\b")
 _GADOLINIUM_ALLERGY = re.compile(r"\b(gadolin\w*|gadobutrol|gadoterate|gadavist|dotarem|magnevist)\b")
-_GENERIC_CONTRAST_ALLERGY = re.compile(r"\bcontrast\b")
+# Contrast allergies are often charted without the agent: "IV dye", "X-ray dye", "contrast media".
+_GENERIC_CONTRAST_ALLERGY = re.compile(r"\b(contrast|dye|dyes)\b")
+
+# Only prior auth (X12 278) carries diagnosis and procedure codes; eligibility,
+# referral and audit tasks do not need a mapped CPT or ICD-10 code to proceed.
+CODED_WORKFLOWS = {AgentWorkflowType.PRIOR_AUTH.value}
 
 
 def _matches_all(patterns: tuple[str, ...], text: str) -> bool:
@@ -78,8 +106,9 @@ def _matches_all(patterns: tuple[str, ...], text: str) -> bool:
 def _map_cpt(procedure: str) -> str | None:
     """Return the first CPT rule that matches the ordered service, or None."""
     text = procedure.lower()
-    for patterns, label in CPT_RULES:
-        if _matches_all(patterns, text):
+    mode = _contrast_mode(procedure)
+    for patterns, rule_mode, label in CPT_RULES:
+        if (rule_mode == "any" or rule_mode == mode) and _matches_all(patterns, text):
             return label
     return None
 
@@ -101,25 +130,19 @@ def _extract_codes(patient: Patient, procedure: str) -> tuple[list[str], list[st
 
 def _contrast_agent(procedure: str) -> str | None:
     """Return 'gadolinium', 'iodinated' or None for the contrast the service implies."""
-    text = procedure.lower()
-    uses_contrast = re.search(_WITH_AND_WITHOUT, text) or (
-        re.search(r"\bcontrast\b", text) and not re.search(_WITHOUT, text)
-    )
-    if not uses_contrast:
+    if _contrast_mode(procedure) not in ("with", "both"):
         return None
-    if re.search(r"\b(mri|mra|magnetic\s+resonance)\b", text):
-        return "gadolinium"
-    return "iodinated"
+    return "gadolinium" if _MR_RE.search(procedure.lower()) else "iodinated"
 
 
 def _allergy_conflicts(patient: Patient, procedure: str) -> list[str]:
     """Return allergies that conflict with the ordered service.
 
     Iodinated-contrast allergies matter for CT and angiography; gadolinium
-    allergies matter for contrast MRI. An allergy that just says "contrast"
-    without naming the agent is treated as a conflict for either, since a human
-    has to find out which one it was. Any allergy named outright in the ordered
-    service (e.g. a drug) is also a conflict.
+    allergies matter for contrast MRI. An allergy that names no agent ("contrast",
+    "IV dye") counts as a conflict for either, since a human has to find out which
+    one it was. Any other allergy named outright in the ordered service (e.g. a
+    drug) is also a conflict.
     """
     agent = _contrast_agent(procedure)
     text = procedure.lower()
@@ -129,11 +152,15 @@ def _allergy_conflicts(patient: Patient, procedure: str) -> list[str]:
         iodinated = bool(_IODINATED_ALLERGY.search(a))
         gadolinium = bool(_GADOLINIUM_ALLERGY.search(a))
         unnamed_contrast = bool(_GENERIC_CONTRAST_ALLERGY.search(a)) and not (iodinated or gadolinium)
-        contrast_conflict = agent is not None and (
-            unnamed_contrast or (agent == "iodinated" and iodinated) or (agent == "gadolinium" and gadolinium)
-        )
-        named_in_order = len(a) >= 4 and re.search(rf"\b{re.escape(a)}\b", text) is not None
-        if contrast_conflict or named_in_order:
+        if iodinated or gadolinium or unnamed_contrast:
+            # Contrast allergies are judged only against the contrast the order uses,
+            # so "without contrast" in the order text never matches them.
+            conflict = agent is not None and (
+                unnamed_contrast or (agent == "iodinated" and iodinated) or (agent == "gadolinium" and gadolinium)
+            )
+        else:
+            conflict = len(a) >= 4 and re.search(rf"\b{re.escape(a)}\b", text) is not None
+        if conflict:
             conflicts.append(allergy)
     return conflicts
 
@@ -142,8 +169,13 @@ def _evaluate_guardrails(
     patient: Patient,
     notes: list[PatientNote],
     procedure: str,
+    workflow_type: str = AgentWorkflowType.PRIOR_AUTH.value,
 ) -> tuple[list[str], str | None, float]:
     """Run deterministic rules that decide auto-complete vs human review.
+
+    Safety rules (critical acuity, allergy conflicts, missing notes) apply to every
+    workflow. Coding rules (no conditions, unmapped ICD-10 or CPT) apply only to
+    workflows that submit codes (`CODED_WORKFLOWS`).
 
     The returned score is a hand-weighted rule score (start at 0.94, subtract a
     fixed penalty per flag). It is not a calibrated probability.
@@ -151,6 +183,7 @@ def _evaluate_guardrails(
     flags: list[str] = []
     score = 0.94
     must_escalate = False
+    needs_codes = workflow_type in CODED_WORKFLOWS
 
     if patient.status == PatientStatus.CRITICAL.value:
         flags.append("Critical acuity patient — requires clinician co-signature before submission")
@@ -167,25 +200,33 @@ def _evaluate_guardrails(
         score -= 0.18
         must_escalate = True
 
-    if not patient.conditions:
-        flags.append("No documented conditions supporting medical necessity")
-        score -= 0.15
-        must_escalate = True
+    if needs_codes:
+        if not patient.conditions:
+            flags.append("No documented conditions supporting medical necessity")
+            score -= 0.15
+            must_escalate = True
 
-    unmapped = _unmapped_conditions(patient)
-    if unmapped:
-        flags.append(f"No ICD-10-CM mapping for: {', '.join(unmapped)} — needs manual coding")
-        score -= 0.10
-        must_escalate = True
+        unmapped = _unmapped_conditions(patient)
+        if unmapped:
+            flags.append(f"No ICD-10-CM mapping for: {', '.join(unmapped)} — needs manual coding")
+            score -= 0.10
+            must_escalate = True
 
-    if _map_cpt(procedure) is None:
-        flags.append(f"No CPT/HCPCS mapping for ordered service '{procedure}' — needs manual coding")
-        score -= 0.10
-        must_escalate = True
+        if _map_cpt(procedure) is None:
+            flags.append(f"No CPT/HCPCS mapping for ordered service '{procedure}' — needs manual coding")
+            score -= 0.10
+            must_escalate = True
 
     score = round(max(0.35, min(0.99, score)), 2)
     escalation_reason = "; ".join(flags) if (score < 0.80 or must_escalate) else None
     return flags, escalation_reason, score
+
+
+_NO_CODES = "none mapped — a human coder must assign codes"
+
+
+def _codes_line(codes: list[str]) -> str:
+    return ", ".join(codes) if codes else _NO_CODES
 
 
 def _build_agent_prompt(
@@ -215,13 +256,14 @@ def _build_agent_prompt(
         f"Requested Service: {task.procedure_or_service}\n"
         f"Coordinator Context: {task.clinical_context or 'Standard submission'}\n"
         f"Patient: {patient.full_name} (MRN: {patient.mrn}, Age: {patient.age}, Blood Type: {patient.blood_type}, Status: {patient.status})\n"
-        f"Mapped ICD-10: {', '.join(icd10)}\n"
-        f"Mapped CPT: {', '.join(cpt)}\n"
+        f"Mapped ICD-10: {_codes_line(icd10)}\n"
+        f"Mapped CPT: {_codes_line(cpt)}\n"
         f"Allergies: {', '.join(patient.allergies) or 'NKDA'}\n"
         f"Guardrail Alerts: {', '.join(guardrails) or 'None — cleared for submission'}\n"
         f"Recent Clinical Notes:\n{notes_excerpt}\n\n"
         "Output 3 short sections: (1) Clinical Justification, (2) Coding & Payer Criteria Alignment, "
-        "(3) Recommended Next Action."
+        "(3) Recommended Next Action. Cite only the mapped codes above. If a code list says "
+        "none mapped, say that a coder must assign it; never suggest or invent ICD-10, CPT or HCPCS codes."
     )
 
 
@@ -245,7 +287,7 @@ def _build_deterministic_artifact(
         f"Requesting {task.procedure_or_service} through {task.payer_name} for {patient.full_name} "
         f'({patient.mrn}, age {patient.age}). Recent chart evidence: "{latest_note}"\n\n'
         f"2. Coding & Payer Criteria Alignment\n"
-        f"ICD-10: {', '.join(icd10)}\nCPT: {', '.join(cpt)}\n"
+        f"ICD-10: {_codes_line(icd10)}\nCPT: {_codes_line(cpt)}\n"
         f"Allergies verified: {', '.join(patient.allergies) or 'NKDA'}.\n\n"
         f"3. Recommended Next Action\n{guardrail_line}"
     )
@@ -369,6 +411,7 @@ async def process_agent_task(
             patient,
             notes,
             task.procedure_or_service,
+            task.workflow_type,
         )
 
         await publish_agent_event(
@@ -461,12 +504,39 @@ async def get_agent_task_or_404(db: AsyncSession, task_id: str) -> AgentTaskResp
     return serialize_task(task, patient)
 
 
-async def approve_escalated_task(db: AsyncSession, task_id: str) -> AgentTaskResponse:
-    """Human-in-the-loop sign-off clearing an escalated agent task."""
+async def approve_escalated_task(
+    db: AsyncSession,
+    task_id: str,
+    approval: AgentTaskApproval | None = None,
+) -> AgentTaskResponse:
+    """Human-in-the-loop sign-off clearing an escalated agent task.
+
+    Codes sent with the approval replace the task's codes. A prior-auth task
+    cannot be approved while it still lacks an ICD-10 or CPT/HCPCS code, because
+    it could never produce a 278.
+    """
     result = await db.execute(select(AgentTask).where(AgentTask.id == task_id))
     task = result.scalar_one_or_none()
     if task is None:
         raise NotFoundError("AgentTask", task_id)
+
+    if approval is not None:
+        if approval.icd10_codes:
+            task.icd10_codes = [f"{code} — entered by coder" for code in approval.icd10_codes]
+        if approval.cpt_codes:
+            task.cpt_codes = [f"{code} — entered by coder" for code in approval.cpt_codes]
+
+    if task.workflow_type in CODED_WORKFLOWS:
+        missing = [
+            label for label, codes in (("ICD-10", task.icd10_codes), ("CPT/HCPCS", task.cpt_codes)) if not codes
+        ]
+        if missing:
+            await db.rollback()
+            raise AppError(
+                f"Add the missing {' and '.join(missing)} code(s) before approving this prior auth.",
+                status_code=409,
+                code="needs_manual_coding",
+            )
 
     task.status = AgentTaskStatus.COMPLETED.value
     task.escalation_reason = None

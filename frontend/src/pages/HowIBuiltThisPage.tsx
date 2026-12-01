@@ -157,13 +157,21 @@ const PROMPT_LOG: PromptEntry[] = [
     prompt:
       'Review this work against the brief and the job description. Then fix all of the bugs, fix the README and similar issues, and keep the extras but make it obvious in the UI and the README that they are extras.',
     outcome:
-      'A review found that the concurrent-edit lock checked the version in Python before writing, so two edits holding the same version could both succeed. It also found CPT keywords matching inside words, an allergy check that ignored which allergy it was, placeholder ICD-10 codes, and evals that only tested the rules they were written for. All five are fixed with tests. Extras now sit under their own sidebar heading with an Extra badge and a banner, and the README separates the brief from the extras.',
+      'A review found that the concurrent-edit lock checked the version in Python before writing, so two edits holding the same version could both succeed. It also found CPT keywords matching inside words, an allergy check that ignored which allergy it was, placeholder ICD-10 codes, and evals that only tested the rules they were written for. This round fixes all five and adds a test for each. Extras now sit under their own sidebar heading with an Extra badge and a banner, and the README separates the brief from the extras.',
     artifacts: [
       'UPDATE ... WHERE version = :v',
       'Whole-word CPT rules',
       'Agent-specific contrast allergies',
       'Extra badges + README split',
     ],
+  },
+  {
+    step: 14,
+    title: 'Second Review Pass on the Fixes',
+    prompt: 'Review the fix commit at extra-high effort, then fix everything it finds.',
+    outcome:
+      'The review found that the new rules still coded "MRI brain with IV contrast" as a no-contrast study, escalated every eligibility check, missed "IV dye" allergies, coded transesophageal echos as transthoracic, and left uncoded prior auths with no way to reach a 278. Imaging codes now depend on the contrast the order states, coding rules apply only to prior auths, approvers can enter missing codes, and the LLM prompt tells the model not to invent codes. The pass also fixed list paging during filter changes, case-insensitive filters and the dashboard age date.',
+    artifacts: ['Contrast-aware imaging codes', 'Coder codes on approval', '19 rule cases'],
   },
 ];
 
@@ -190,7 +198,7 @@ const CAUGHT_BUGS = [
     title: 'Placeholder Codes and Circular Evals',
     detector: 'Manual code review',
     detail:
-      'Unmapped conditions were coded R69 ("illness, unspecified") and empty tasks fell back to Z00.00/99214 in the 278. Those placeholders are gone, and the 278 endpoint now refuses an uncoded task. The eval cases, which only tested rules written for them, are relabelled as rule regression cases and grew from 8 to 13.',
+      'Unmapped conditions were coded R69 ("illness, unspecified") and empty tasks fell back to Z00.00/99214 in the 278. Those placeholders are gone, and the 278 endpoint now refuses an uncoded task. I relabelled the eval cases, which only tested rules written for them, as rule regression cases and grew the set from 8 to 13.',
   },
   {
     title: 'Naive Substring Groundedness Penalizing Valid Clinical Abbreviations',

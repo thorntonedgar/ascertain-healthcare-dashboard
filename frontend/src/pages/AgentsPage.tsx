@@ -218,9 +218,23 @@ export default function AgentsPage() {
     }
   };
 
+  // Coder-entered codes for prior-auth tasks the lookup could not code.
+  const [codeDrafts, setCodeDrafts] = useState<Record<string, { icd10: string; cpt: string }>>({});
+  const splitCodes = (raw: string) =>
+    raw
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+
   const handleApprove = async (taskId: string) => {
+    const draft = codeDrafts[taskId];
     try {
-      await approveMutation.mutateAsync(taskId);
+      await approveMutation.mutateAsync({
+        taskId,
+        codes: draft
+          ? { icd10_codes: splitCodes(draft.icd10), cpt_codes: splitCodes(draft.cpt) }
+          : undefined,
+      });
       pushToast('Escalation reviewed and approved for payer submission.', 'success');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Unable to approve task.', 'error');
@@ -249,8 +263,8 @@ export default function AgentsPage() {
     <div className="space-y-6">
       <ExtraBanner>
         A demo of the prior-auth work Ascertain does. Codes come from a small lookup table and
-        escalation from hand-written rules. Anything the table cannot code is sent to a person
-        instead of guessed. The X12 278/270 output is a sample envelope; nothing goes to a payer.
+        escalation from hand-written rules. Anything the table cannot code goes to a person instead
+        of guessed. The X12 278/270 output is a sample envelope; nothing goes to a payer.
       </ExtraBanner>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -554,6 +568,50 @@ export default function AgentsPage() {
                         ))}
                       </ul>
                     </div>
+                    {task.status === 'escalated' &&
+                      task.workflow_type === 'prior_auth' &&
+                      (task.icd10_codes.length === 0 || task.cpt_codes.length === 0) && (
+                        <div className="flex flex-wrap items-end gap-2">
+                          {task.icd10_codes.length === 0 && (
+                            <label className="text-[11px] font-medium">
+                              ICD-10 (coder)
+                              <input
+                                value={codeDrafts[task.id]?.icd10 ?? ''}
+                                onChange={(e) =>
+                                  setCodeDrafts((prev) => ({
+                                    ...prev,
+                                    [task.id]: {
+                                      icd10: e.target.value,
+                                      cpt: prev[task.id]?.cpt ?? '',
+                                    },
+                                  }))
+                                }
+                                placeholder="e.g. L40.50"
+                                className="mt-0.5 block w-32 rounded border border-amber-300 bg-white px-2 py-1 font-mono text-xs text-[var(--ink-primary)] dark:bg-slate-900"
+                              />
+                            </label>
+                          )}
+                          {task.cpt_codes.length === 0 && (
+                            <label className="text-[11px] font-medium">
+                              CPT/HCPCS (coder)
+                              <input
+                                value={codeDrafts[task.id]?.cpt ?? ''}
+                                onChange={(e) =>
+                                  setCodeDrafts((prev) => ({
+                                    ...prev,
+                                    [task.id]: {
+                                      icd10: prev[task.id]?.icd10 ?? '',
+                                      cpt: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder="e.g. J0129"
+                                className="mt-0.5 block w-32 rounded border border-amber-300 bg-white px-2 py-1 font-mono text-xs text-[var(--ink-primary)] dark:bg-slate-900"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      )}
                     {task.status === 'escalated' && (
                       <button
                         type="button"

@@ -246,3 +246,10 @@ async def test_update_rejects_write_that_raced_ahead(client: AsyncClient, db_ses
 async def test_list_rejects_unknown_status_filter(client: AsyncClient) -> None:
     res = await client.get("/patients", params={"status": "discharged"})
     assert res.status_code == 422
+
+
+async def test_list_filters_ignore_case_and_whitespace(client: AsyncClient) -> None:
+    await client.post("/patients", json=_sample_patient_payload(status="critical", blood_type="A+"))
+    res = await client.get("/patients", params={"status": " Critical ", "blood_type": "a+"})
+    assert res.status_code == 200
+    assert res.json()["total"] == 1

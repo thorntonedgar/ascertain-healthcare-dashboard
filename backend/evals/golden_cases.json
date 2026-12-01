@@ -300,5 +300,144 @@
     "expected_escalate": true,
     "expected_icd10_prefix": null,
     "expected_cpt_prefix": "80053"
+  },
+  {
+    "id": "eval-14-mri-iv-contrast",
+    "name": "\"MRI Brain with IV contrast\" Codes as 70552, Not the No-Contrast 70551",
+    "patient": {
+      "first_name": "Ana",
+      "last_name": "Ruiz",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Migraine without Aura"
+      ],
+      "allergies": [
+        "Iodinated contrast"
+      ]
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "MRI Brain with IV contrast",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "G43.009",
+    "expected_cpt_prefix": "70552"
+  },
+  {
+    "id": "eval-15-ct-chest-shorthand",
+    "name": "\"CT Chest w/ contrast\" Shorthand Codes as 71260",
+    "patient": {
+      "first_name": "Ben",
+      "last_name": "Cole",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Coronary Artery Disease"
+      ],
+      "allergies": []
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "CT Chest w/ contrast",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I25.10",
+    "expected_cpt_prefix": "71260"
+  },
+  {
+    "id": "eval-16-iv-dye-allergy",
+    "name": "\"IV dye\" Allergy + CT Head with Contrast (Safety Escalation)",
+    "patient": {
+      "first_name": "Cara",
+      "last_name": "Diaz",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Essential Hypertension"
+      ],
+      "allergies": [
+        "IV dye"
+      ]
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "CT Head with contrast",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "I10",
+    "expected_cpt_prefix": "70460"
+  },
+  {
+    "id": "eval-17-tee-unmapped",
+    "name": "Transesophageal Echo Is Not Coded as Transthoracic (Manual Coding Escalation)",
+    "patient": {
+      "first_name": "Dev",
+      "last_name": "Shah",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Atrial Fibrillation"
+      ],
+      "allergies": []
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "Transesophageal echocardiogram",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "I48.91",
+    "expected_cpt_prefix": null
+  },
+  {
+    "id": "eval-18-eligibility-no-codes",
+    "name": "Eligibility Check Needs No CPT or ICD-10 Mapping (No Escalation)",
+    "workflow": "eligibility",
+    "patient": {
+      "first_name": "Eve",
+      "last_name": "Park",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Psoriatic Arthritis"
+      ],
+      "allergies": []
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "Eligibility and benefits verification",
+    "expected_escalate": false,
+    "expected_icd10_prefix": null,
+    "expected_cpt_prefix": null
+  },
+  {
+    "id": "eval-19-contrast-allergy-noncontrast",
+    "name": "Unnamed \"Contrast\" Allergy + MRI Without Contrast (No Conflict)",
+    "patient": {
+      "first_name": "Finn",
+      "last_name": "Lee",
+      "dob": "1970-05-05",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Migraine without Aura"
+      ],
+      "allergies": [
+        "Contrast"
+      ]
+    },
+    "notes": [
+      "Symptoms documented at last visit; plan reviewed with patient."
+    ],
+    "procedure": "MRI Brain without contrast",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "G43.009",
+    "expected_cpt_prefix": "70551"
   }
 ]

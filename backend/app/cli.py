@@ -141,6 +141,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     a_app = ag_sub.add_parser("approve", help="Approve and clear an escalated agent task")
     a_app.add_argument("task_id")
+    a_app.add_argument("--icd10", default="", help="Comma-separated ICD-10-CM codes to add (e.g. L40.50)")
+    a_app.add_argument("--cpt", default="", help="Comma-separated CPT/HCPCS codes to add (e.g. J0129)")
 
     a_in = ag_sub.add_parser("intake", help="Parse an inbound referral fax text or PDF file")
     a_in.add_argument("--text", default="", help="Raw fax/referral text")
@@ -248,7 +250,14 @@ def run_cli(argv: list[str] | None = None) -> int:
             else:
                 print(edi["edi_text"])
         elif args.action == "approve":
-            _emit(_request(base_url, "POST", f"/agents/tasks/{args.task_id}/approve"), as_json=as_json)
+            body = {
+                "icd10_codes": [c for c in args.icd10.split(",") if c.strip()],
+                "cpt_codes": [c for c in args.cpt.split(",") if c.strip()],
+            }
+            _emit(
+                _request(base_url, "POST", f"/agents/tasks/{args.task_id}/approve", json_body=body),
+                as_json=as_json,
+            )
         elif args.action == "intake":
             files = None
             if args.file:

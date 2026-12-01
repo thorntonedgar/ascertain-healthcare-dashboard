@@ -174,9 +174,16 @@ export const api = {
     });
   },
 
-  approveAgentTask(taskId: string): Promise<AgentTask> {
+  approveAgentTask(
+    taskId: string,
+    codes: { icd10_codes?: string[]; cpt_codes?: string[] } = {},
+  ): Promise<AgentTask> {
     return request<AgentTask>(`/agents/tasks/${encodeURIComponent(taskId)}/approve`, {
       method: 'POST',
+      body: JSON.stringify({
+        icd10_codes: codes.icd10_codes ?? [],
+        cpt_codes: codes.cpt_codes ?? [],
+      }),
     });
   },
 

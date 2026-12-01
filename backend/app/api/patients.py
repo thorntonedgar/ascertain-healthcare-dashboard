@@ -1,6 +1,9 @@
 """Patient CRUD and telemetry API endpoints."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BeforeValidator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -18,6 +21,23 @@ from app.services import patient_service
 router = APIRouter(prefix="/patients", tags=["Patients"])
 
 
+def _normalize_status(value: object) -> object:
+    """Accept 'Critical', ' critical ' etc.; unknown values still fail with 422."""
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+def _normalize_blood_type(value: object) -> object:
+    """Trim and uppercase ('a+' -> 'A+'); keep 'Unknown' spelled as the enum does."""
+    if not isinstance(value, str):
+        return value
+    cleaned = value.strip()
+    return "Unknown" if cleaned.lower() == "unknown" else cleaned.upper()
+
+
+StatusFilter = Annotated[PatientStatus | None, BeforeValidator(_normalize_status)]
+BloodTypeFilter = Annotated[BloodType | None, BeforeValidator(_normalize_blood_type)]
+
+
 @router.get("/stats", response_model=PatientStatsResponse)
 async def get_stats(db: AsyncSession = Depends(get_db)) -> PatientStatsResponse:
     """Return aggregated dashboard statistics and priority attention queue."""
@@ -29,12 +49,14 @@ async def list_patients(
     page: int = Query(default=1, ge=1, description="1-indexed page number"),
     page_size: int = Query(default=25, ge=1, le=500, description="Items per page"),
     q: str | None = Query(default=None, description="Search by name, MRN, or email"),
-    status_filter: PatientStatus | None = Query(
-        default=None,
-        alias="status",
-        description="Filter by clinical status",
-    ),
-    blood_type: BloodType | None = Query(default=None, description="Filter by blood type"),
+    status_filter: Annotated[
+        StatusFilter,
+        Query(alias="status", description="Filter by clinical status (case-insensitive)"),
+    ] = None,
+    blood_type: Annotated[
+        BloodTypeFilter,
+        Query(description="Filter by blood type (case-insensitive)"),
+    ] = None,
     sort_by: str = Query(
         default="last_visit",
         pattern="^(name|last_name|age|date_of_birth|last_visit|status|created_at|mrn)$",
@@ -62,7 +84,9 @@ async def get_patient(
 ) -> PatientResponse:
     """Retrieve a single patient by ID."""
     patient = await patient_service.get_patient_or_404(db, patient_id)
-    return patient_service.serialize_patient(patient, await patient_service.note_count_for(db, patient_id))
+    return patient_service.serialize_patient(
+        patient, note_count=await patient_service.note_count_for(db, patient_id)
+    )
 
 
 @router.post("", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
@@ -84,7 +108,9 @@ async def update_patient(
     """Update an existing patient record."""
     patient = await patient_service.update_patient(db, patient_id, payload)
     await cache_delete(f"ascertain:summary:{patient_id}*")
-    return patient_service.serialize_patient(patient, await patient_service.note_count_for(db, patient_id))
+    return patient_service.serialize_patient(
+        patient, note_count=await patient_service.note_count_for(db, patient_id)
+    )
 
 
 @router.delete("/{patient_id}", status_code=status.HTTP_204_NO_CONTENT)

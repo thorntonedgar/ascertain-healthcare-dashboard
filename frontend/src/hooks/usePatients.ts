@@ -171,7 +171,13 @@ export function useEnqueueAgentTask() {
 export function useApproveAgentTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (taskId: string) => api.approveAgentTask(taskId),
+    mutationFn: ({
+      taskId,
+      codes,
+    }: {
+      taskId: string;
+      codes?: { icd10_codes?: string[]; cpt_codes?: string[] };
+    }) => api.approveAgentTask(taskId, codes),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['agents'] });
       void qc.invalidateQueries({ queryKey: queryKeys.telemetry });

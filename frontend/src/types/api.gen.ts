@@ -296,6 +296,9 @@ export interface paths {
         /**
          * Approve Agent Task
          * @description Clinician / coordinator sign-off resolving an escalated agent task.
+         *
+         *     Send `icd10_codes` / `cpt_codes` to fill in codes the lookup could not map.
+         *     Uncoded prior-auth tasks return 409 `needs_manual_coding` until they have both.
          */
         post: operations["approve_agent_task_agents_tasks__task_id__approve_post"];
         delete?: never;
@@ -428,6 +431,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AgentTaskApproval
+         * @description Optional coder-entered codes sent with a human approval.
+         *
+         *     Prior-auth tasks the lookup could not code must get their missing ICD-10 or
+         *     CPT/HCPCS codes here before they can be approved and turned into a 278.
+         */
+        AgentTaskApproval: {
+            /** Icd10 Codes */
+            icd10_codes?: string[];
+            /** Cpt Codes */
+            cpt_codes?: string[];
+        };
         /**
          * AgentTaskCreate
          * @description Payload to enqueue an asynchronous AI clinical operations agent task.
@@ -998,9 +1014,9 @@ export interface operations {
                 page_size?: number;
                 /** @description Search by name, MRN, or email */
                 q?: string | null;
-                /** @description Filter by clinical status */
+                /** @description Filter by clinical status (case-insensitive) */
                 status?: components["schemas"]["PatientStatus"] | null;
-                /** @description Filter by blood type */
+                /** @description Filter by blood type (case-insensitive) */
                 blood_type?: components["schemas"]["BloodType"] | null;
                 sort_by?: string;
                 sort_dir?: string;
@@ -1483,7 +1499,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AgentTaskApproval"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

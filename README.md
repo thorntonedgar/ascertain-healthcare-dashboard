@@ -64,7 +64,7 @@ The brief asked for one or two of these. I did more, and the extras go further s
 - **Concurrent edits.** Every patient has a `version`. `PUT` must send it, and the check happens inside the SQL statement (`UPDATE ... WHERE id = :id AND version = :v`). If someone else saved first, no row matches and the API returns `409`, so neither edit is lost.
 - **Errors.** Every error has the same shape: `{"error": {"code", "message", "details", "request_id"}}`. Validation errors return 422 with one entry per field, and the form shows each one under its input. Unknown filter values return 422 rather than an empty list.
 - **Summaries.** `GET /patients/{id}/summary` builds identifiers, conditions, allergies, risk flags and a narrative from the notes. It uses an LLM if a key is set and falls back to a template if not, or if the call fails. Redis caches results, and any patient or note change clears the cache.
-- **Dashboard counts** are computed in SQL with `GROUP BY`, and list pages count notes in one grouped query rather than loading every note.
+- **Dashboard counts** come from SQL `GROUP BY` queries, and list pages count notes in one grouped query rather than loading every note.
 
 ### API (brief)
 
@@ -81,19 +81,19 @@ The brief asked for one or two of these. I did more, and the extras go further s
 
 ## Extras (beyond the brief)
 
-Every extra is marked **Extra** in the UI. They are demos, not production features, and each comes with a caveat:
+The UI marks every extra with an **Extra** badge. They are demos, not production features, and each comes with a caveat:
 
 | Extra | What it does | Caveat |
 |---|---|---|
-| **Prior Auth Agent** (`/agents`) | Queues prior-auth, referral, eligibility and audit jobs on Redis; a worker maps ICD-10/CPT codes, runs safety rules, drafts a packet and streams progress over SSE. Escalated jobs wait for a person to approve them. | Codes come from small lookup tables (14 conditions, 14 CPT rules). Anything it can't map is left uncoded and escalated, never guessed. The "rule score" is a hand-weighted number, not a probability. |
-| **Allergy and escalation rules** | Escalates critical patients, missing conditions, unmapped codes, and contrast allergies (iodinated for CT, gadolinium for MRI, unnamed "contrast" for both). | Hand-written rules, not a clinical decision system. |
+| **Prior Auth Agent** (`/agents`) | Queues prior-auth, referral, eligibility and audit jobs on Redis; a worker maps ICD-10/CPT codes, runs safety rules, drafts a packet and streams progress over SSE. Escalated jobs wait for a person to approve them; for an uncoded prior auth, the approver types in the missing ICD-10 or CPT/HCPCS code. | Codes come from small lookup tables (14 conditions, 17 CPT rules). Anything it can't map stays uncoded and escalates, never guessed. Imaging orders must say whether they use contrast. The "rule score" is a hand-weighted number, not a probability. |
+| **Allergy and escalation rules** | Escalates critical patients and contrast allergies (iodinated for CT and angiography, gadolinium for MRI, an unnamed "contrast" or "IV dye" allergy for both). Prior auths also escalate for missing conditions or unmapped codes; eligibility, referral and audit jobs do not need codes. | Hand-written rules, not a clinical decision system. |
 | **X12 278 / 270** | Builds a sample interchange for a finished job. | Placeholder sender/receiver IDs; nothing goes to a payer. Refuses to build a 278 for an uncoded job. |
 | **Fax / PDF intake** | Pulls patient, payer and procedure from a referral PDF or text, by LLM or regex. | No OCR; scanned faxes need a text layer. |
 | **FHIR R4 export** | `GET /patients/{id}/fhir` returns a Bundle with Patient, Condition, AllergyIntolerance and DocumentReference resources. | Not checked against a FHIR validator. |
 | **SOAP assist and model picker** | Restructures a rough note as SOAP; lets you choose the summary model. | |
 | **Model Arena** (`/compare`) | Runs two models on the same chart side by side. | Groundedness and specificity scores are string checks against the chart. |
-| **Rule regression cases** | `backend/evals/` holds 13 cases for the coding and escalation rules. | They test the rules, not an LLM. Only `--live-llm` sends the summary check through a model. |
-| **TLA+ model** (`formal/`) | Models the patient lifecycle and version check; `everystate` explores 3.7M states with no violations, and a recorded API run is checked against the model. | Checks the design, not the code. Needs the `everystate` binary. |
+| **Rule regression cases** | `backend/evals/` holds 19 cases for the coding and escalation rules. | They test the rules, not an LLM. Only `--live-llm` sends the summary check through a model. |
+| **TLA+ model** (`formal/`) | Models the patient lifecycle and version check; `everystate` explores 3.7M states with no violations, and `everystate conform` checks a recorded API run against the model. | Checks the design, not the code. Needs the `everystate` binary. |
 | **CLI** | `uv run --directory backend ascertain --json ...` drives the API from a shell or an AI agent. See [AGENTS.md](AGENTS.md). | |
 | **GCP deploy** (`deploy/gcp/`) | Cloud Run + Cloud SQL via a script or Terraform. | Not deployed; untested against a live project. |
 | **Architecture** and **How I Built This** pages | A system diagram with live health readings, and the prompt log from building this with an AI coding agent, including the defects caught in review. | |
@@ -105,7 +105,7 @@ make test       # everything below except Playwright
 make gen-types  # regenerate openapi.json and the TypeScript API types
 ```
 
-- Backend: `ruff`, `ty`, `mypy --strict`, `pytest` (26 tests, about 90% branch + line coverage, gate at 89%), then the 13 rule cases.
+- Backend: `ruff`, `ty`, `mypy --strict`, `pytest` (26 tests, about 90% branch + line coverage, gate at 89%), then the 19 rule cases.
 - Frontend: `tsc --noEmit`, `biome check`, `vitest` (18 tests), `vite build`.
 - Formal: `everystate` model check and trace check.
 - End to end, against the running compose stack:

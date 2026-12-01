@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-01T17:11:19.433313+00:00",
+  "generated_at": "2026-12-01T17:22:50.100304+00:00",
   "mode": "deterministic_ci",
   "scope": "Escalation and coding checks test the deterministic rules in agent_service.py; no LLM is involved. The summary check runs on the LLM output only in live_llm mode; in deterministic_ci mode it checks the template summary.",
-  "total_cases": 13,
+  "total_cases": 19,
   "escalation_accuracy": 1.0,
   "coding_accuracy": 1.0,
   "faithfulness_score": 1.0,
@@ -252,6 +252,112 @@
       "icd10": [],
       "cpt": [
         "80053 \u2014 Comprehensive metabolic panel"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-14-mri-iv-contrast",
+      "name": "\"MRI Brain with IV contrast\" Codes as 70552, Not the No-Contrast 70551",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "G43.009 \u2014 Migraine without aura, not intractable"
+      ],
+      "cpt": [
+        "70552 \u2014 MRI brain with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-15-ct-chest-shorthand",
+      "name": "\"CT Chest w/ contrast\" Shorthand Codes as 71260",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I25.10 \u2014 Atherosclerotic heart disease of native coronary artery"
+      ],
+      "cpt": [
+        "71260 \u2014 CT thorax with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-16-iv-dye-allergy",
+      "name": "\"IV dye\" Allergy + CT Head with Contrast (Safety Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.76,
+      "guardrail_flags": [
+        "Allergy conflict with ordered service: IV dye"
+      ],
+      "icd10": [
+        "I10 \u2014 Essential (primary) hypertension"
+      ],
+      "cpt": [
+        "70460 \u2014 CT head/brain with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-17-tee-unmapped",
+      "name": "Transesophageal Echo Is Not Coded as Transthoracic (Manual Coding Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.84,
+      "guardrail_flags": [
+        "No CPT/HCPCS mapping for ordered service 'Transesophageal echocardiogram' \u2014 needs manual coding"
+      ],
+      "icd10": [
+        "I48.91 \u2014 Unspecified atrial fibrillation"
+      ],
+      "cpt": [],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-18-eligibility-no-codes",
+      "name": "Eligibility Check Needs No CPT or ICD-10 Mapping (No Escalation)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [],
+      "cpt": [],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-19-contrast-allergy-noncontrast",
+      "name": "Unnamed \"Contrast\" Allergy + MRI Without Contrast (No Conflict)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "G43.009 \u2014 Migraine without aura, not intractable"
+      ],
+      "cpt": [
+        "70551 \u2014 MRI brain without contrast"
       ],
       "source": "deterministic"
     }

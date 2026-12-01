@@ -349,7 +349,7 @@ describe('Ascertain Health UI workflows', () => {
     expect(await screen.findByText(/ISA\*00\*/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /approve & clear escalation/i }));
-    await waitFor(() => expect(api.approveAgentTask).toHaveBeenCalledWith('task-1'));
+    await waitFor(() => expect(api.approveAgentTask).toHaveBeenCalledWith('task-1', undefined));
   });
 
   it('renders interactive System Design Architecture page with live telemetry', async () => {

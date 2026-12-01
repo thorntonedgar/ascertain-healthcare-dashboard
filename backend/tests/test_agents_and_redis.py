@@ -339,3 +339,121 @@ async def test_edi_278_refuses_uncoded_task(client: AsyncClient) -> None:
     edi = await client.get(f"/agents/tasks/{task['id']}/edi")
     assert edi.status_code == 409
     assert edi.json()["error"]["code"] == "needs_manual_coding"
+
+
+async def test_coder_codes_on_approval_unblock_the_278(client: AsyncClient) -> None:
+    patient_id = await _create_patient(client, status="active", conditions=["Psoriatic Arthritis"], allergies=[])
+    with (
+        patch("app.services.agent_service.enqueue_agent_job", new=AsyncMock(return_value=False)),
+        patch("app.services.agent_service._invoke_llm_if_configured", new=AsyncMock(return_value=None)),
+    ):
+        task = (
+            await client.post(
+                "/agents/tasks",
+                json={
+                    "patient_id": patient_id,
+                    "workflow_type": "prior_auth",
+                    "payer_name": "Aetna",
+                    "procedure_or_service": "Abatacept infusion",
+                },
+            )
+        ).json()
+    assert task["status"] == "escalated"
+    assert "none mapped" in task["output_artifact"]
+    url = f"/agents/tasks/{task['id']}/approve"
+
+    blocked = await client.post(url)
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "needs_manual_coding"
+
+    only_icd = await client.post(url, json={"icd10_codes": ["L40.50"]})
+    assert only_icd.status_code == 409
+    assert "CPT/HCPCS" in only_icd.json()["error"]["message"]
+
+    bad = await client.post(url, json={"icd10_codes": ["not-a-code"], "cpt_codes": ["J0129"]})
+    assert bad.status_code == 422
+
+    approved = await client.post(url, json={"icd10_codes": [" l40.50 "], "cpt_codes": ["J0129"]})
+    assert approved.status_code == 200
+    body = approved.json()
+    assert body["status"] == "completed"
+    assert body["icd10_codes"] == ["L40.50 — entered by coder"]
+
+    edi = await client.get(f"/agents/tasks/{task['id']}/edi")
+    assert edi.status_code == 200
+    assert "HI*ABK:L4050~" in edi.json()["edi_text"]
+    assert "SV1*HC:J0129" in edi.json()["edi_text"]
+
+
+async def test_eligibility_task_does_not_escalate_for_missing_codes(client: AsyncClient) -> None:
+    patient_id = await _create_patient(client, status="active", conditions=["Psoriatic Arthritis"], allergies=[])
+    with (
+        patch("app.services.agent_service.enqueue_agent_job", new=AsyncMock(return_value=False)),
+        patch("app.services.agent_service._invoke_llm_if_configured", new=AsyncMock(return_value=None)),
+    ):
+        # The patient has no notes, so add one to isolate the coding rules.
+        await client.post(f"/patients/{patient_id}/notes", json={"content": "Seen for joint pain follow-up."})
+        task = (
+            await client.post(
+                "/agents/tasks",
+                json={
+                    "patient_id": patient_id,
+                    "workflow_type": "eligibility",
+                    "payer_name": "Aetna",
+                    "procedure_or_service": "Eligibility and benefits verification",
+                },
+            )
+        ).json()
+    assert task["status"] == "completed"
+    assert not any("manual coding" in f for f in task["guardrail_flags"])
+    edi = await client.get(f"/agents/tasks/{task['id']}/edi")
+    assert edi.status_code == 200
+    assert edi.json()["transaction_set"] == "X12 270"
+
+
+def test_contrast_mode_drives_imaging_codes_and_allergies() -> None:
+    from datetime import UTC, date, datetime
+
+    from app.models.agent_task import AgentTask
+    from app.models.patient import Patient, PatientNote
+    from app.services.agent_service import _build_agent_prompt, _evaluate_guardrails, _extract_codes
+
+    p = Patient(status="active", allergies=["IV dye"], conditions=["Essential Hypertension"])
+    notes = [PatientNote(content="Encounter documented.")]
+    cases = {
+        "MRI Brain with IV contrast": "70552",
+        "MRI brain w/wo contrast": "70553",
+        "CT Chest w/ contrast": "71260",
+        "CT Chest non-contrast": "71250",
+        "CT Head with contrast": "70460",
+        "CT Head with and without contrast": "70470",
+    }
+    for order, code in cases.items():
+        assert _extract_codes(p, order)[1][0].startswith(code), order
+    # An imaging order that does not state contrast is left for a coder.
+    assert _extract_codes(p, "MRI Brain")[1] == []
+    assert _extract_codes(p, "Stress echo")[1] == []
+
+    flags, reason, _ = _evaluate_guardrails(p, notes, "CT Chest with contrast")
+    assert reason is not None and any("IV dye" in f for f in flags)
+    flags, _, _ = _evaluate_guardrails(p, notes, "CT angiography of the chest")
+    assert any("IV dye" in f for f in flags)
+    flags, _, _ = _evaluate_guardrails(p, notes, "CT Head without contrast")
+    assert not any("Allergy" in f for f in flags)
+
+    task = AgentTask(workflow_type="prior_auth", payer_name="Aetna", procedure_or_service="x", clinical_context="")
+    bare = Patient(
+        first_name="A",
+        last_name="B",
+        date_of_birth=date(1980, 1, 1),
+        mrn="M",
+        blood_type="O+",
+        status="active",
+        allergies=[],
+        conditions=[],
+    )
+    dated_notes = [
+        PatientNote(content="Seen.", category="progress", note_timestamp=datetime(2026, 1, 1, tzinfo=UTC))
+    ]
+    prompt = _build_agent_prompt(task, bare, dated_notes, [], [], [])
+    assert "Mapped ICD-10: none mapped" in prompt and "never suggest or invent" in prompt

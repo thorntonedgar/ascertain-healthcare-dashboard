@@ -85,6 +85,16 @@ const PatientRow = memo(function PatientRow({ patient }: PatientRowProps) {
   );
 });
 
+/** Offset pages can overlap when rows shift between fetches; keep the first copy of each id. */
+function dedupeById(patients: Patient[]): Patient[] {
+  const seen = new Set<string>();
+  return patients.filter((p) => {
+    if (seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  });
+}
+
 export function PatientList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
@@ -120,7 +130,9 @@ export function PatientList() {
   const data = isVirtual ? infinite.data?.pages.at(-1) : paged.data;
   const items = useMemo(
     () =>
-      isVirtual ? (infinite.data?.pages.flatMap((p) => p.items) ?? []) : (paged.data?.items ?? []),
+      isVirtual
+        ? dedupeById(infinite.data?.pages.flatMap((p) => p.items) ?? [])
+        : (paged.data?.items ?? []),
     [isVirtual, infinite.data, paged.data],
   );
 
@@ -134,12 +146,33 @@ export function PatientList() {
 
   const virtualRows = rowVirtualizer.getVirtualItems();
   const lastVisibleIndex = virtualRows.at(-1)?.index ?? -1;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = infinite;
+  const {
+    hasNextPage,
+    isFetching: isFetchingInfinite,
+    isPlaceholderData,
+    fetchNextPage,
+  } = infinite;
   useEffect(() => {
-    if (isVirtual && hasNextPage && !isFetchingNextPage && lastVisibleIndex >= items.length - 20) {
+    // Wait until the current query has real data and no request is in flight, so a
+    // filter or sort change never asks for page 2 before its own page 1 arrives.
+    if (
+      isVirtual &&
+      hasNextPage &&
+      !isFetchingInfinite &&
+      !isPlaceholderData &&
+      lastVisibleIndex >= items.length - 20
+    ) {
       void fetchNextPage();
     }
-  }, [isVirtual, hasNextPage, isFetchingNextPage, lastVisibleIndex, items.length, fetchNextPage]);
+  }, [
+    isVirtual,
+    hasNextPage,
+    isFetchingInfinite,
+    isPlaceholderData,
+    lastVisibleIndex,
+    items.length,
+    fetchNextPage,
+  ]);
 
   const handleSort = useCallback(
     (field: SortField) => {

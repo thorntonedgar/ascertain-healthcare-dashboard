@@ -43,6 +43,14 @@ class NoteCategory(enum.StrEnum):
     DISCHARGE = "discharge"
 
 
+def age_on(date_of_birth: date, today: date) -> int:
+    """Whole years between date_of_birth and today (never negative)."""
+    years = today.year - date_of_birth.year
+    if (today.month, today.day) < (date_of_birth.month, date_of_birth.day):
+        years -= 1
+    return max(years, 0)
+
+
 def utc_now() -> datetime:
     """Return timezone-aware UTC timestamp."""
     return datetime.now(UTC)
@@ -115,11 +123,7 @@ class Patient(Base):
     @property
     def age(self) -> int:
         """Compute patient age in whole years as of today."""
-        today = date.today()
-        years = today.year - self.date_of_birth.year
-        if (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day):
-            years -= 1
-        return max(years, 0)
+        return age_on(self.date_of_birth, date.today())
 
 
 class PatientNote(Base):
