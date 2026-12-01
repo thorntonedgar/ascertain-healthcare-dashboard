@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Same mark as the sidebar logo: lucide "activity" pulse on a teal square.
+       Colors follow the system theme like the in-app logo (teal-700 / teal-500). -->
+  <style>
+    .bg { fill: #0f766e; }
+    .pulse { stroke: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #14b8a6; }
+      .pulse { stroke: #020617; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="7"/>
+  <g transform="translate(5 5) scale(0.9167)">
+    <path class="pulse" d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
