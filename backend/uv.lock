@@ -63,7 +63,7 @@ wheels = [
 [[package]]
 name = "ascertain-backend"
 version = "1.0.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },

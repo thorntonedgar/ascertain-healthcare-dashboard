@@ -130,6 +130,22 @@ cd e2e && npm install && npx playwright install chromium && npx playwright test
 
 ---
 
+## Agent-First CLI (`ascertain`) & `AGENTS.md`
+
+Use the built-in CLI to drive patients, clinical summaries, Prior Auth jobs, X12 EDI exports, FHIR R4 bundles, and multi-model comparisons directly from a terminal or AI agent (Claude Code, Antigravity, Codex). Pass `--json` for machine-readable output:
+
+```bash
+uv run --directory backend ascertain --json health
+uv run --directory backend ascertain --json patients list --status critical --limit 5
+uv run --directory backend ascertain --json agents dispatch <PATIENT_ID> --payer "Aetna" --procedure "MRI Brain" --wait
+uv run --directory backend ascertain agents edi <TASK_ID>
+uv run --directory backend ascertain --json llm compare <PATIENT_ID> --model-a gemini:gemini-2.5-flash --model-b anthropic:claude-sonnet-4-6
+```
+
+See [AGENTS.md](AGENTS.md) for full AI agent operating instructions, verification gates, and architecture invariants.
+
+---
+
 ## Deploying to Google Cloud Platform (GCP)
 
 Two turnkey deployment paths are included:
