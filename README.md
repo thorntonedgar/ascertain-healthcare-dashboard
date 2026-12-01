@@ -34,7 +34,7 @@ Frontend on http://localhost:5173, backend on http://localhost:8000.
 
 | Brief | Where |
 |---|---|
-| Vite + React + TS, UI, state, routing, styling | Vite 8, Tailwind CSS v4, TanStack Query for server state, React Router 7 |
+| Vite + React + TS, UI, state, routing, styling | Vite 8; [shadcn/ui](https://ui.shadcn.com) on Base UI for form controls, selects, the mobile sidebar and toasts; Tailwind CSS v4; TanStack Query for server state; React Router 7 |
 | Lint, format, TS config | Biome (lint + format), `tsc --strict` |
 | `GET /health` | [backend/app/api/health.py](backend/app/api/health.py) |
 | Schema others can recreate | Alembic migrations in [backend/alembic/versions/](backend/alembic/versions/) |
@@ -59,6 +59,8 @@ Frontend on http://localhost:5173, backend on http://localhost:8000.
 The brief asked for one or two of these. I did more, and the extras go further still. I've kept them separate so the core is easy to judge alone.
 
 ### Design choices worth knowing
+
+- **UI components.** shadcn/ui copies component source into `frontend/src/components/ui/`, so the code is ours to read and change, and Base UI underneath supplies keyboard handling, focus management and ARIA. I used it where those matter most: inputs, selects, the mobile navigation sheet and toasts. The list, charts and page layouts stay plain Tailwind. shadcn's color tokens point at the app's existing teal palette in `index.css`, so both share one theme and one dark mode.
 
 - **Search doesn't block typing.** Input is debounced (200 ms) and passed through `useDeferredValue`; TanStack Query keeps the previous results on screen while the next page loads.
 - **Concurrent edits.** Every patient has a `version`. `PUT` must send it, and the check happens inside the SQL statement (`UPDATE ... WHERE id = :id AND version = :v`). If someone else saved first, no row matches and the API returns `409`, so neither edit is lost.

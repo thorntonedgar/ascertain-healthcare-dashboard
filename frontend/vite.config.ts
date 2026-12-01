@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
     plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: { '@': decodeURIComponent(new URL('./src', import.meta.url).pathname) },
+    },
     server: {
       host: '0.0.0.0',
       port: 5173,

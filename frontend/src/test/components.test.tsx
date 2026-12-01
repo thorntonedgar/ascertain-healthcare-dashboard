@@ -152,7 +152,14 @@ describe('Ascertain Health UI workflows', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /patient/i }));
-    await user.selectOptions(screen.getByLabelText(/filter by status/i), 'critical');
+    // shadcn/Base UI select: open the trigger, then pick the option by role.
+    await user.click(screen.getByRole('combobox', { name: /filter by status/i }));
+    await user.click(await screen.findByRole('option', { name: 'Critical' }));
+    await waitFor(() => {
+      expect(api.listPatients).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'critical' }),
+      );
+    });
     await user.click(screen.getByRole('button', { name: /reset filters/i }));
   });
 
@@ -225,6 +232,10 @@ describe('Ascertain Health UI workflows', () => {
     await user.type(screen.getByLabelText(/residential address/i), '12 Oak St, Austin, TX');
     await user.type(screen.getByLabelText(/active conditions/i), 'Asthma{Enter}');
     await user.type(screen.getByLabelText(/allergies/i), 'Latex{Enter}');
+    await user.click(screen.getByLabelText(/care status/i));
+    await user.click(await screen.findByRole('option', { name: 'Critical' }));
+    await user.click(screen.getByLabelText(/blood type/i));
+    await user.click(await screen.findByRole('option', { name: 'AB-' }));
 
     // First submit triggers mocked server error
     await user.click(screen.getByRole('button', { name: /register patient/i }));
@@ -235,6 +246,9 @@ describe('Ascertain Health UI workflows', () => {
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledTimes(2);
     });
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'critical', blood_type: 'AB-', allergies: ['Latex'] }),
+    );
   });
 
   it('renders 404 page for unknown routes', async () => {

@@ -58,8 +58,10 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     await page.getByLabel('Email Address *').fill(`e2e.${uniqueSuffix}@example.org`);
     await page.getByLabel('Phone Number *').fill('(617) 555-0199');
     await page.getByLabel('Residential Address *').fill('100 Clinical Way, Boston, MA 02115');
-    await page.getByLabel('Blood Type').selectOption('A+');
-    await page.getByLabel('Care Status').selectOption('follow_up');
+    await page.getByLabel('Blood Type').click();
+    await page.getByRole('option', { name: 'A+', exact: true }).click();
+    await page.getByLabel('Care Status').click();
+    await page.getByRole('option', { name: 'Follow-up', exact: true }).click();
     await page.getByLabel('Active Conditions').fill('Essential Hypertension');
     await page.getByLabel('Active Conditions').press('Enter');
     await page.getByLabel('Allergies').fill('Penicillin');
@@ -89,7 +91,8 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
 
     // 6. Edit patient status
     await page.getByRole('link', { name: 'Edit Patient' }).click();
-    await page.getByLabel('Care Status').selectOption('active');
+    await page.getByLabel('Care Status').click();
+    await page.getByRole('option', { name: 'Active', exact: true }).click();
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByRole('heading', { name: `${firstName} ${lastName}` })).toBeVisible();
 

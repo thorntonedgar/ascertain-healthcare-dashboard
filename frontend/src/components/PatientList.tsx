@@ -20,6 +20,8 @@ import { formatDate } from '../lib/format';
 import type { BloodType, Patient, PatientStatus } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
 import { StatusBadge } from './StatusBadge';
+import { Input } from './ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 const STATUS_OPTIONS: { value: '' | PatientStatus; label: string }[] = [
   { value: '', label: 'All statuses' },
@@ -30,6 +32,36 @@ const STATUS_OPTIONS: { value: '' | PatientStatus; label: string }[] = [
 ];
 
 const BLOOD_TYPES: BloodType[] = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'Unknown'];
+
+/** Select value standing in for "no filter" (Base UI items need a non-empty value). */
+const ALL = 'all';
+
+function FilterSelect({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select items={items} value={value} onValueChange={(v) => v && onChange(v)}>
+      <SelectTrigger aria-label={label} className="h-9 min-w-36 bg-[var(--surface-canvas)]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 type SortField = 'name' | 'age' | 'last_visit' | 'status' | 'mrn';
 
@@ -216,7 +248,7 @@ export function PatientList() {
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
               aria-hidden="true"
             />
-            <input
+            <Input
               type="search"
               value={searchInput}
               onChange={(e) => {
@@ -225,7 +257,7 @@ export function PatientList() {
               }}
               placeholder="Search patients by name, MRN, or email..."
               aria-label="Filter patient roster"
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] py-2 pr-9 pl-9 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-teal-600 dark:focus:border-teal-400"
+              className="h-9 bg-[var(--surface-canvas)] pr-9 pl-9"
             />
             {searchInput && (
               <button
@@ -243,38 +275,28 @@ export function PatientList() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+            <FilterSelect
+              label="Filter by status"
+              items={STATUS_OPTIONS.map((o) => ({ value: o.value || ALL, label: o.label }))}
+              value={statusFilter || ALL}
+              onChange={(v) => {
+                setStatusFilter(v === ALL ? '' : v);
                 setPage(1);
               }}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            />
 
-            <select
-              aria-label="Filter by blood type"
-              value={bloodTypeFilter}
-              onChange={(e) => {
-                setBloodTypeFilter(e.target.value);
+            <FilterSelect
+              label="Filter by blood type"
+              items={[
+                { value: ALL, label: 'All blood types' },
+                ...BLOOD_TYPES.map((bt) => ({ value: bt, label: bt })),
+              ]}
+              value={bloodTypeFilter || ALL}
+              onChange={(v) => {
+                setBloodTypeFilter(v === ALL ? '' : v);
                 setPage(1);
               }}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-            >
-              <option value="">All blood types</option>
-              {BLOOD_TYPES.map((bt) => (
-                <option key={bt} value={bt}>
-                  {bt}
-                </option>
-              ))}
-            </select>
+            />
 
             <fieldset
               aria-label="List display mode"

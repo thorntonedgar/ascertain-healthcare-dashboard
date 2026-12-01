@@ -1,12 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Save, X } from 'lucide-react';
+import type * as React from 'react';
 import { type KeyboardEvent, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { ApiError } from '../lib/api';
 import type { BloodType, Patient, PatientFormPayload, PatientStatus } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 const BLOOD_TYPES: BloodType[] = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'Unknown'];
 const STATUSES: { value: PatientStatus; label: string }[] = [
@@ -54,6 +59,7 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
 
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -135,8 +141,18 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
     }
   };
 
-  const inputBase =
-    'mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-teal-600 dark:focus:border-teal-400';
+  const textField = (
+    name: Exclude<keyof PatientFormValues, 'blood_type' | 'status'>,
+    label: string,
+    props: React.ComponentProps<typeof Input> = {},
+  ) => {
+    const error = errors[name]?.message;
+    return (
+      <Field id={name} label={label} error={error}>
+        <Input id={name} aria-invalid={Boolean(error)} {...props} {...register(name)} />
+      </Field>
+    );
+  };
 
   return (
     <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} noValidate className="space-y-6">
@@ -148,126 +164,20 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
           Personal Information
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="first_name"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              First Name *
-            </label>
-            <input id="first_name" {...register('first_name')} className={inputBase} />
-            {errors.first_name && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.first_name.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="last_name"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Last Name *
-            </label>
-            <input id="last_name" {...register('last_name')} className={inputBase} />
-            {errors.last_name && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.last_name.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="date_of_birth"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Date of Birth *
-            </label>
-            <input
-              id="date_of_birth"
-              type="date"
-              {...register('date_of_birth')}
-              className={inputBase}
-            />
-            {errors.date_of_birth && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.date_of_birth.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="mrn" className="block text-xs font-medium text-[var(--ink-secondary)]">
-              MRN (optional — auto-generated if blank)
-            </label>
-            <input
-              id="mrn"
-              {...register('mrn')}
-              disabled={Boolean(initialData)}
-              placeholder="MRN-10250"
-              className={`${inputBase} font-mono disabled:opacity-60`}
-            />
-            {errors.mrn && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.mrn.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Email Address *
-            </label>
-            <input id="email" type="email" {...register('email')} className={inputBase} />
-            {errors.email && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="phone"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Phone Number *
-            </label>
-            <input
-              id="phone"
-              type="tel"
-              placeholder="(617) 555-0192"
-              {...register('phone')}
-              className={inputBase}
-            />
-            {errors.phone && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.phone.message}
-              </p>
-            )}
-          </div>
-
+          {textField('first_name', 'First Name *')}
+          {textField('last_name', 'Last Name *')}
+          {textField('date_of_birth', 'Date of Birth *', { type: 'date' })}
+          {textField('mrn', 'MRN (optional — auto-generated if blank)', {
+            disabled: Boolean(initialData),
+            placeholder: 'MRN-10250',
+            className: 'font-mono',
+          })}
+          {textField('email', 'Email Address *', { type: 'email' })}
+          {textField('phone', 'Phone Number *', { type: 'tel', placeholder: '(617) 555-0192' })}
           <div className="sm:col-span-2">
-            <label
-              htmlFor="address"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Residential Address *
-            </label>
-            <input
-              id="address"
-              placeholder="42 Beacon St, Boston, MA 02108"
-              {...register('address')}
-              className={inputBase}
-            />
-            {errors.address && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                {errors.address.message}
-              </p>
-            )}
+            {textField('address', 'Residential Address *', {
+              placeholder: '42 Beacon St, Boston, MA 02108',
+            })}
           </div>
         </div>
       </section>
@@ -278,164 +188,191 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
           Medical Information
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="blood_type"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Blood Type
-            </label>
-            <select id="blood_type" {...register('blood_type')} className={inputBase}>
-              {BLOOD_TYPES.map((bt) => (
-                <option key={bt} value={bt}>
-                  {bt}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="status"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Care Status
-            </label>
-            <select id="status" {...register('status')} className={inputBase}>
-              {STATUSES.map((st) => (
-                <option key={st.value} value={st.value}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Conditions */}
-          <div>
-            <label
-              htmlFor="condition-input"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Active Conditions
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="condition-input"
-                type="text"
-                value={conditionInput}
-                onChange={(e) => setConditionInput(e.target.value)}
-                onKeyDown={(e) =>
-                  handleTagKeyDown(e, conditionInput, conditions, setConditions, () =>
-                    setConditionInput(''),
-                  )
-                }
-                placeholder="e.g., Essential Hypertension"
-                className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  addTag(conditionInput, conditions, setConditions, () => setConditionInput(''))
-                }
-                aria-label="Add condition"
-                className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {conditions.map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)]"
+          <Field id="blood_type" label="Blood Type">
+            <Controller
+              control={control}
+              name="blood_type"
+              render={({ field }) => (
+                <Select
+                  items={BLOOD_TYPES.map((bt) => ({ value: bt, label: bt }))}
+                  value={field.value}
+                  onValueChange={(v) => v && field.onChange(v)}
                 >
-                  {item}
-                  <button
-                    type="button"
-                    onClick={() => setConditions(conditions.filter((c) => c !== item))}
-                    aria-label={`Remove ${item}`}
-                    className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
+                  <SelectTrigger id="blood_type" className="w-full" onBlur={field.onBlur}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BLOOD_TYPES.map((bt) => (
+                      <SelectItem key={bt} value={bt}>
+                        {bt}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
 
-          {/* Allergies */}
-          <div>
-            <label
-              htmlFor="allergy-input"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
-              Allergies
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="allergy-input"
-                type="text"
-                value={allergyInput}
-                onChange={(e) => setAllergyInput(e.target.value)}
-                onKeyDown={(e) =>
-                  handleTagKeyDown(e, allergyInput, allergies, setAllergies, () =>
-                    setAllergyInput(''),
-                  )
-                }
-                placeholder="e.g., Penicillin"
-                className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  addTag(allergyInput, allergies, setAllergies, () => setAllergyInput(''))
-                }
-                aria-label="Add allergy"
-                className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {allergies.map((item) => (
-                <span
-                  key={item}
-                  className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+          <Field id="status" label="Care Status">
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Select
+                  items={STATUSES}
+                  value={field.value}
+                  onValueChange={(v) => v && field.onChange(v)}
                 >
-                  {item}
-                  <button
-                    type="button"
-                    onClick={() => setAllergies(allergies.filter((a) => a !== item))}
-                    aria-label={`Remove ${item}`}
-                    className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-200"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
+                  <SelectTrigger id="status" className="w-full" onBlur={field.onBlur}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((st) => (
+                      <SelectItem key={st.value} value={st.value}>
+                        {st.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </Field>
+
+          <TagField
+            id="condition-input"
+            label="Active Conditions"
+            placeholder="e.g., Essential Hypertension"
+            addLabel="Add condition"
+            value={conditionInput}
+            onValueChange={setConditionInput}
+            onKeyDown={(e) =>
+              handleTagKeyDown(e, conditionInput, conditions, setConditions, () =>
+                setConditionInput(''),
+              )
+            }
+            onAdd={() =>
+              addTag(conditionInput, conditions, setConditions, () => setConditionInput(''))
+            }
+            tags={conditions}
+            onRemove={(item) => setConditions(conditions.filter((c) => c !== item))}
+            tagClassName="bg-[var(--surface-subtle)] text-[var(--ink-primary)]"
+          />
+
+          <TagField
+            id="allergy-input"
+            label="Allergies"
+            placeholder="e.g., Penicillin"
+            addLabel="Add allergy"
+            value={allergyInput}
+            onValueChange={setAllergyInput}
+            onKeyDown={(e) =>
+              handleTagKeyDown(e, allergyInput, allergies, setAllergies, () => setAllergyInput(''))
+            }
+            onAdd={() => addTag(allergyInput, allergies, setAllergies, () => setAllergyInput(''))}
+            tags={allergies}
+            onRemove={(item) => setAllergies(allergies.filter((a) => a !== item))}
+            tagClassName="bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+          />
         </div>
       </section>
 
       {/* Form Actions */}
       <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
-        >
+        <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-        >
-          <Save className="h-4 w-4" />
+        </Button>
+        <Button type="submit" disabled={isSubmitting}>
+          <Save />
           {isSubmitting ? 'Saving...' : initialData ? 'Save Changes' : 'Register Patient'}
-        </button>
+        </Button>
       </div>
     </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs text-[var(--ink-secondary)]">
+        {label}
+      </Label>
+      {children}
+      {error && (
+        <p id={`${id}-error`} className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TagField({
+  id,
+  label,
+  placeholder,
+  addLabel,
+  value,
+  onValueChange,
+  onKeyDown,
+  onAdd,
+  tags,
+  onRemove,
+  tagClassName,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  addLabel: string;
+  value: string;
+  onValueChange: (next: string) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  onAdd: () => void;
+  tags: string[];
+  onRemove: (item: string) => void;
+  tagClassName: string;
+}) {
+  return (
+    <Field id={id} label={label}>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={value}
+          onChange={(e) => onValueChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+        />
+        <Button type="button" variant="outline" size="icon" onClick={onAdd} aria-label={addLabel}>
+          <Plus />
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        {tags.map((item) => (
+          <span
+            key={item}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${tagClassName}`}
+          >
+            {item}
+            <button
+              type="button"
+              onClick={() => onRemove(item)}
+              aria-label={`Remove ${item}`}
+              className="opacity-70 hover:opacity-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+    </Field>
   );
 }
