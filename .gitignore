@@ -37,3 +37,6 @@ formal/*.jar
 .DS_Store
 .vscode/
 .idea/
+
+# Codegen tool deps
+frontend/tools/openapi/node_modules/

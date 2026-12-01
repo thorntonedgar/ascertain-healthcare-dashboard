@@ -10,7 +10,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "gen:types": "openapi-typescript ../backend/openapi.json -o src/types/api.gen.ts",
+    "gen:types": "npm ci --prefix tools/openapi --silent && tools/openapi/node_modules/.bin/openapi-typescript ../backend/openapi.json -o src/types/api.gen.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -45,9 +45,8 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
-    "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   }

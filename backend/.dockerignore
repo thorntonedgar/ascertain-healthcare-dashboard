@@ -1,0 +1,11 @@
+# The image builds its own virtualenv with `uv sync`.
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+tests
+.env*

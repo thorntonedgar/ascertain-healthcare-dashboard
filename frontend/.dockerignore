@@ -1,0 +1,7 @@
+# Installed inside the image by `npm ci`; the host copy has macOS binaries.
+node_modules
+tools/openapi/node_modules
+dist
+coverage
+*.tsbuildinfo
+.env*

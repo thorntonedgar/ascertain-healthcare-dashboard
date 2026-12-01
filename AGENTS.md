@@ -6,7 +6,7 @@ This repository is designed to be operated, tested, and extended by both human e
 
 ## 1. Repository Layout
 
-- `backend/` — FastAPI async API, SQLAlchemy 2.0 ORM, PostgreSQL 18 + Alembic migrations, Redis 7 cache & FIFO queue, async AI agent worker (`app/worker.py`), ANSI X12 278/270 EDI & Fax/PDF intake (`app/services/edi_service.py`), clinical eval harness (`evals/`), and the `ascertain` CLI (`app/cli.py`).
+- `backend/` — FastAPI async API, SQLAlchemy 2.0 ORM, PostgreSQL 18 + Alembic migrations, Redis 8 cache & FIFO queue, async AI agent worker (`app/worker.py`), ANSI X12 278/270 EDI & Fax/PDF intake (`app/services/edi_service.py`), clinical eval harness (`evals/`), and the `ascertain` CLI (`app/cli.py`).
 - `frontend/` — React 19 + TypeScript + Vite 8 (Rolldown) + Tailwind CSS v4 + TanStack Query/Virtual + Biome 2.6.9 + Vitest 5.
 - `formal/` — `everystate` (Rust TLA+) specification (`PatientWorkflow.tla`), model config (`PatientWorkflow.cfg`), and runtime trace conformance (`trace.jsonl`).
 - `e2e/` — Playwright end-to-end browser tests targeting the full Docker Compose stack.
@@ -19,7 +19,7 @@ This repository is designed to be operated, tested, and extended by both human e
 When the stack is running (`docker compose up -d --build --wait`), agents can drive every clinical workflow directly from the shell using `uv run --directory backend ascertain` with `--json` for structured output:
 
 ```bash
-# 1. Check PostgreSQL 18, Redis 7, queue depth, and active LLM models
+# 1. Check PostgreSQL 18, Redis 8, queue depth, and active LLM models
 uv run --directory backend ascertain --json health
 
 # 2. Search critical patients

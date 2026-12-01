@@ -120,7 +120,7 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     await expect(page.getByText('connected').first()).toBeVisible();
 
     // Click Redis node on interactive SVG diagram
-    await page.getByText('Redis 7 Cache & Queue').first().click();
+    await page.getByText('Redis 8 Cache & Queue').first().click();
     await expect(page.getByText('Caching & Messaging Tier')).toBeVisible();
     await expect(page.getByText('Agent Rule Regression Cases')).toBeVisible();
 

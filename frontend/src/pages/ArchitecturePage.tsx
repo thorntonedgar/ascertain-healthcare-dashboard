@@ -66,9 +66,9 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
   },
   redis: {
     id: 'redis',
-    title: 'Redis 7 Cache & FIFO Queue',
+    title: 'Redis 8 Cache & FIFO Queue',
     layer: 'Caching & Messaging Tier',
-    tech: 'Redis 7 Alpine · TTL Summary Cache · RPUSH / BLPOP Work Queue',
+    tech: 'Redis 8 Alpine · TTL Summary Cache · RPUSH / BLPOP Work Queue',
     summary:
       'Dual-purpose low-latency store: caches expensive LLM clinical summaries (auto-invalidated on chart/note writes) and decouples long-running AI agent jobs via a FIFO queue.',
     guarantees: [
@@ -361,7 +361,7 @@ export default function ArchitecturePage() {
                 className={nodeStyle('redis')}
               />
               <text x="496" y="220" className="fill-current text-[13px] font-semibold">
-                Redis 7 Cache &amp; Queue
+                Redis 8 Cache &amp; Queue
               </text>
               <text x="496" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">
                 Summary TTL · FIFO Job Queue

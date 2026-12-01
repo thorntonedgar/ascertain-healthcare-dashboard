@@ -460,7 +460,7 @@ describe('Ascertain Health UI workflows', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('gemini-2.5-flash')).toBeInTheDocument();
 
-    await user.click(screen.getByText('Redis 7 Cache & Queue'));
+    await user.click(screen.getByText('Redis 8 Cache & Queue'));
     expect(screen.getByText(/Caching & Messaging Tier/i)).toBeInTheDocument();
   });
 
