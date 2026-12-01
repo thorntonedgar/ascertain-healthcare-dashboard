@@ -196,7 +196,10 @@ describe('Ascertain Health UI workflows', () => {
       expect(api.addNote).toHaveBeenCalledTimes(1);
     });
 
-    await user.click(screen.getByRole('button', { name: /delete clinical note/i }));
+    // Deleting a note now asks first; nothing is sent until the user confirms.
+    await user.click(screen.getByRole('button', { name: /^delete .* note from /i }));
+    expect(api.deleteNote).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Delete note' }));
     await waitFor(() => {
       expect(api.deleteNote).toHaveBeenCalledWith('pat-1', 'note-1');
     });
@@ -248,6 +251,56 @@ describe('Ascertain Health UI workflows', () => {
     });
     expect(onSubmit).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: 'critical', blood_type: 'AB-', allergies: ['Latex'] }),
+    );
+  });
+
+  it('header search filters the roster even when the roster is already open', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppRoutes />, ['/patients']);
+    const rosterBox = await screen.findByLabelText(/filter patient roster/i);
+    expect(rosterBox).toHaveValue('');
+
+    await user.type(screen.getByLabelText(/global patient search/i), 'Vance{Enter}');
+    await waitFor(() => expect(rosterBox).toHaveValue('Vance'));
+    await waitFor(() => {
+      expect(api.listPatients).toHaveBeenCalledWith(expect.objectContaining({ q: 'Vance' }));
+    });
+  });
+
+  it("recovers from an edit conflict without losing the user's changes", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('modified by someone else', 409, 'conflict'))
+      .mockResolvedValueOnce(undefined);
+    const base: Patient = { ...samplePatient, status: 'active', version: 1 };
+    const latest: Patient = { ...base, status: 'critical', version: 2 };
+    const onReloadLatest = vi.fn().mockResolvedValue(latest);
+
+    renderWithProviders(
+      <PatientForm
+        initialData={base}
+        isSubmitting={false}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+        onReloadLatest={onReloadLatest}
+      />,
+    );
+
+    const phone = screen.getByLabelText(/phone number/i);
+    await user.clear(phone);
+    await user.type(phone, '617-555-9999');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    expect(await screen.findByText(/someone else saved this patient/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /load latest version/i }));
+    expect(await screen.findByText(/care status: active → critical/i)).toBeInTheDocument();
+    expect(phone).toHaveValue('617-555-9999');
+
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ version: 2, phone: '617-555-9999' }),
     );
   });
 

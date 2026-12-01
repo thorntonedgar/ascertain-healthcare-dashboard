@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import { AppLayout } from './components/AppLayout';
+import { RouteFallback } from './components/RouteFallback';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 
@@ -16,16 +17,9 @@ const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage'));
 const HowIBuiltThisPage = lazy(() => import('./pages/HowIBuiltThisPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
-function RouteFallback() {
-  return (
-    <output className="block space-y-4 py-6" aria-busy="true" aria-label="Loading view">
-      <div className="h-7 w-48 animate-pulse rounded bg-[var(--surface-subtle)]" />
-      <div className="h-64 animate-pulse rounded-xl bg-[var(--surface-subtle)]" />
-    </output>
-  );
-}
-
 export function AppRoutes() {
+  // This outer boundary only covers the very first load; pages suspend inside
+  // AppLayout's own boundary so the shell stays on screen.
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>

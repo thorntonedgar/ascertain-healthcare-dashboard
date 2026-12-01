@@ -12,11 +12,13 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { type FormEvent, Suspense, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useTheme } from '../context/ThemeContext';
 import { ExtraBadge } from './Extra';
+import { RouteErrorBoundary } from './RouteErrorBoundary';
+import { RouteFallback } from './RouteFallback';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
@@ -47,6 +49,7 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleQuickSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -122,7 +125,13 @@ export function AppLayout() {
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
+          {/* Page-level loading and errors stay inside the shell, so the sidebar and
+              header never disappear while a page's code loads or if it fails. */}
+          <RouteErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<RouteFallback />}>
+              <Outlet />
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>

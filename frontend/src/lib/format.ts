@@ -1,8 +1,22 @@
 import type { NoteCategory, PatientStatus } from '../types/patient';
 
+/**
+ * Parse an ISO string for display. A date-only value ("1964-07-27") is read as a
+ * local calendar date: `new Date("1964-07-27")` means UTC midnight, which shows as
+ * the previous day anywhere west of UTC.
+ */
+function parseIso(iso: string): Date {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (dateOnly) {
+    const [, y, m, d] = dateOnly;
+    return new Date(Number(y), Number(m) - 1, Number(d));
+  }
+  return new Date(iso);
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return 'No visit recorded';
-  const date = new Date(iso);
+  const date = parseIso(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',
@@ -13,7 +27,7 @@ export function formatDate(iso: string | null | undefined): string {
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseIso(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en-US', {
     month: 'short',

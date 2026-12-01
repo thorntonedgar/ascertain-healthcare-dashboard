@@ -7,8 +7,21 @@ import { formatCategoryLabel, formatDateTime } from '../lib/format';
 import type { NoteCategory } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
 import { ExtraBadge } from './Extra';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Textarea } from './ui/textarea';
 
 const CATEGORIES: NoteCategory[] = ['progress', 'consultation', 'lab', 'medication', 'discharge'];
+const ALL = 'all';
+
+/** Local "YYYY-MM-DDTHH:mm" for the datetime-local max, so future times can't be picked. */
+function nowForDateTimeInput(): string {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
 
 interface PatientNotesPanelProps {
   patientId: string;
@@ -27,6 +40,9 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
   const [timestamp, setTimestamp] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
+  // Keep the clinician's own wording so "Structure as SOAP" can be undone.
+  const [draftBeforeSoap, setDraftBeforeSoap] = useState<string | null>(null);
 
   const filteredNotes = useMemo(() => {
     if (!notes) return [];
@@ -51,6 +67,7 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
       });
       setContent('');
       setTimestamp('');
+      setDraftBeforeSoap(null);
       pushToast('Clinical note added to patient record.', 'success');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save clinical note.');
@@ -66,6 +83,7 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
     setFormError(null);
     try {
       const result = await assistNote.mutateAsync({ rawNote: trimmed, category });
+      setDraftBeforeSoap(content);
       setContent(result.structured_note);
       pushToast(`Formatted into SOAP structure (${result.source}).`, 'info');
     } catch (err) {
@@ -76,6 +94,7 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
   const handleDelete = async (noteId: string) => {
     try {
       await deleteNote.mutateAsync(noteId);
+      setConfirmingDeleteId(null);
       pushToast('Clinical note removed.', 'info');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Failed to delete note.', 'error');
@@ -99,19 +118,26 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
           </span>
         </h2>
 
-        <select
-          aria-label="Filter notes by category"
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+        <Select
+          items={[
+            { value: ALL, label: 'All categories' },
+            ...CATEGORIES.map((cat) => ({ value: cat, label: formatCategoryLabel(cat) })),
+          ]}
+          value={filterCategory || ALL}
+          onValueChange={(v) => v && setFilterCategory(v === ALL ? '' : v)}
         >
-          <option value="">All categories</option>
-          {CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>
-              {formatCategoryLabel(cat)}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger aria-label="Filter notes by category" size="sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All categories</SelectItem>
+            {CATEGORIES.map((cat) => (
+              <SelectItem key={cat} value={cat}>
+                {formatCategoryLabel(cat)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Add Note Form */}
@@ -120,75 +146,79 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
         className="mt-4 space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4"
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label
-              htmlFor="note-category"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="note-category" className="text-xs text-[var(--ink-secondary)]">
               Category
-            </label>
-            <select
-              id="note-category"
+            </Label>
+            <Select
+              items={CATEGORIES.map((cat) => ({ value: cat, label: formatCategoryLabel(cat) }))}
               value={category}
-              onChange={(e) => setCategory(e.target.value as NoteCategory)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
+              onValueChange={(v) => v && setCategory(v as NoteCategory)}
             >
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {formatCategoryLabel(cat)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="note-category" className="w-full bg-[var(--surface-card)]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {formatCategoryLabel(cat)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div>
-            <label
-              htmlFor="note-author"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="note-author" className="text-xs text-[var(--ink-secondary)]">
               Author
-            </label>
-            <input
+            </Label>
+            <Input
               id="note-author"
-              type="text"
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
+              className="bg-[var(--surface-card)]"
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="note-timestamp"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="note-timestamp" className="text-xs text-[var(--ink-secondary)]">
               Encounter Time (optional)
-            </label>
-            <input
+            </Label>
+            <Input
               id="note-timestamp"
               type="datetime-local"
               value={timestamp}
+              max={nowForDateTimeInput()}
               onChange={(e) => setTimestamp(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1.5 text-sm text-[var(--ink-primary)]"
+              className="bg-[var(--surface-card)]"
             />
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="note-content"
-            className="block text-xs font-medium text-[var(--ink-secondary)]"
-          >
+        <div className="space-y-1.5">
+          <Label htmlFor="note-content" className="text-xs text-[var(--ink-secondary)]">
             Clinical Observation
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="note-content"
             rows={3}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Document encounter findings, vitals, medication changes, or follow-up instructions..."
-            className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            className="bg-[var(--surface-card)]"
           />
+          {draftBeforeSoap !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                setContent(draftBeforeSoap);
+                setDraftBeforeSoap(null);
+              }}
+              className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-400"
+            >
+              Undo SOAP formatting
+            </button>
+          )}
         </div>
 
         {formError && (
@@ -198,25 +228,22 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => void handleSoapAssist()}
             disabled={assistNote.isPending}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50"
           >
-            <Wand2 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+            <Wand2 className="text-teal-600 dark:text-teal-400" />
             {assistNote.isPending ? 'Structuring...' : 'Structure as SOAP'}
             <ExtraBadge className="ml-0.5" />
-          </button>
+          </Button>
 
-          <button
-            type="submit"
-            disabled={addNote.isPending}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-          >
-            <Plus className="h-3.5 w-3.5" />
+          <Button type="submit" disabled={addNote.isPending}>
+            <Plus />
             {addNote.isPending ? 'Saving...' : 'Add Note'}
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -255,15 +282,33 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(note.id)}
-                    disabled={deleteNote.isPending}
-                    aria-label="Delete clinical note"
-                    className="rounded-md p-1.5 text-[var(--ink-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {confirmingDeleteId === note.id ? (
+                    <div className="flex shrink-0 items-center gap-1.5 text-xs">
+                      <span className="font-medium text-rose-700 dark:text-rose-300">
+                        Delete this note?
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="destructive"
+                        onClick={() => void handleDelete(note.id)}
+                        disabled={deleteNote.isPending}
+                      >
+                        {deleteNote.isPending ? 'Deleting...' : 'Delete note'}
+                      </Button>
+                      <Button size="xs" variant="ghost" onClick={() => setConfirmingDeleteId(null)}>
+                        Keep
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDeleteId(note.id)}
+                      aria-label={`Delete ${formatCategoryLabel(note.category).toLowerCase()} note from ${formatDateTime(note.note_timestamp)}`}
+                      className="rounded-md p-1.5 text-[var(--ink-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
                 <p className="mt-2 max-w-[72ch] whitespace-pre-line text-sm leading-relaxed text-[var(--ink-primary)]">
                   {note.content}

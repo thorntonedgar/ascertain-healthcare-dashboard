@@ -36,6 +36,17 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Text for showing an error to a person. Validation errors carry the useful part
+ * ("'X' is not a valid ICD-10-CM code") in `details`, not in the generic message.
+ */
+export function describeError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.details.length > 0) {
+    return err.details.map((d) => d.message.replace(/^Value error, /, '')).join(' ');
+  }
+  return err instanceof Error ? err.message : fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -143,8 +154,12 @@ export const api = {
     );
   },
 
-  getSummary(patientId: string, model?: string): Promise<PatientSummary> {
-    const qs = model ? `?model=${encodeURIComponent(model)}` : '';
+  getSummary(patientId: string, model?: string, refresh = false): Promise<PatientSummary> {
+    const params = new URLSearchParams();
+    if (model) params.set('model', model);
+    // refresh=true makes the server regenerate instead of returning its cached copy.
+    if (refresh) params.set('refresh', 'true');
+    const qs = params.toString() ? `?${params.toString()}` : '';
     return request<PatientSummary>(`/patients/${encodeURIComponent(patientId)}/summary${qs}`);
   },
 

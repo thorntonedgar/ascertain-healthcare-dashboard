@@ -1,10 +1,12 @@
 import { AlertTriangle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
-import { useLlmModels, usePatientSummary } from '../hooks/usePatients';
+import { useLlmModels, usePatientSummary, useRegenerateSummary } from '../hooks/usePatients';
 import { formatDateTime } from '../lib/format';
 import { ErrorBanner } from './ErrorBanner';
 import { ExtraBadge } from './Extra';
+import { Button } from './ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 interface PatientSummaryPanelProps {
   patientId: string;
@@ -17,6 +19,16 @@ export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
     patientId,
     selectedModel || undefined,
   );
+  const regenerate = useRegenerateSummary(patientId, selectedModel || undefined);
+  const DEFAULT_MODEL = 'default';
+  const modelItems = [
+    { value: DEFAULT_MODEL, label: 'Default Model' },
+    ...(models ?? []).map((m) => ({
+      value: m.id,
+      label: m.available ? m.label : `${m.label} (key unset)`,
+      disabled: !m.available,
+    })),
+  ];
 
   if (isLoading) {
     return (
@@ -65,32 +77,43 @@ export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           <ExtraBadge />
-          <select
-            aria-label="Select LLM model"
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+          <Select
+            items={modelItems}
+            value={selectedModel || DEFAULT_MODEL}
+            onValueChange={(v) => v && setSelectedModel(v === DEFAULT_MODEL ? '' : v)}
           >
-            <option value="">Default Model</option>
-            {(models ?? []).map((m) => (
-              <option key={m.id} value={m.id} disabled={!m.available}>
-                {m.label}
-                {!m.available ? ' (key unset)' : ''}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Select LLM model" size="sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {modelItems.map((m) => (
+                <SelectItem key={m.value} value={m.value} disabled={'disabled' in m && m.disabled}>
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50"
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => regenerate.mutate()}
+            disabled={isFetching || regenerate.isPending}
+            title="Generate a fresh summary instead of the cached one"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+            <RefreshCw className={isFetching || regenerate.isPending ? 'animate-spin' : ''} />
+            {regenerate.isPending ? 'Regenerating...' : 'Regenerate'}
+          </Button>
         </div>
       </div>
+
+      {regenerate.isError && (
+        <p role="alert" className="mt-3 text-xs font-medium text-rose-600 dark:text-rose-400">
+          Couldn't regenerate the summary:{' '}
+          {regenerate.error instanceof Error ? regenerate.error.message : 'unknown error'}. Showing
+          the previous one.
+        </p>
+      )}
 
       {/* Patient Identifiers Strip */}
       <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-[var(--surface-subtle)]/70 p-3.5 text-xs sm:grid-cols-4">
@@ -183,7 +206,7 @@ export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
               ))}
             </div>
           ) : (
-            <p className="mt-1.5 text-xs text-[var(--ink-muted)]">No known allergies (NKDA)</p>
+            <p className="mt-1.5 text-xs text-[var(--ink-muted)]">No allergies recorded</p>
           )}
         </div>
       </div>

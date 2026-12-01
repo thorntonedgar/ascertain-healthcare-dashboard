@@ -1,16 +1,16 @@
 import {
   ArrowLeft,
   Bot,
-  Calendar,
   Download,
   Mail,
   MapPin,
   Pencil,
   Phone,
+  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ExtraBadge } from '../components/Extra';
@@ -25,6 +25,10 @@ import { formatDate } from '../lib/format';
 export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Rows on the roster pass their query string, so Back returns to the same search.
+  const rosterSearch = (location.state as { rosterSearch?: string } | null)?.rosterSearch ?? '';
+  const rosterHref = `/patients${rosterSearch}`;
   const { pushToast } = useToast();
   const { data: patient, isLoading, isError, error, refetch } = usePatient(id);
   const deletePatient = useDeletePatient();
@@ -35,7 +39,7 @@ export default function PatientDetailPage() {
     try {
       await deletePatient.mutateAsync(id);
       pushToast('Patient record permanently deleted.', 'info');
-      navigate('/patients', { replace: true });
+      navigate(rosterHref, { replace: true });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Unable to delete patient.', 'error');
     }
@@ -72,7 +76,7 @@ export default function PatientDetailPage() {
     return (
       <div className="space-y-4">
         <Link
-          to="/patients"
+          to={rosterHref}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -90,7 +94,7 @@ export default function PatientDetailPage() {
   return (
     <div className="space-y-6">
       <Link
-        to="/patients"
+        to={rosterHref}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -141,6 +145,7 @@ export default function PatientDetailPage() {
 
             <Link
               to={`/patients/${patient.id}/edit`}
+              state={location.state}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -181,6 +186,50 @@ export default function PatientDetailPage() {
           </div>
         </div>
 
+        {/* Allergies and conditions come straight from the record, so they show even
+            while the AI summary is loading or unavailable. */}
+        <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Allergies
+            </div>
+            {patient.allergies.length > 0 ? (
+              <ul aria-label="Allergies" className="mt-1.5 flex flex-wrap gap-1.5">
+                {patient.allergies.map((allergy) => (
+                  <li
+                    key={allergy}
+                    className="rounded-md bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+                  >
+                    {allergy}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">No allergies recorded</p>
+            )}
+          </div>
+          <div>
+            <div className="text-xs font-semibold text-[var(--ink-secondary)]">
+              Active conditions
+            </div>
+            {patient.conditions.length > 0 ? (
+              <ul aria-label="Active conditions" className="mt-1.5 flex flex-wrap gap-1.5">
+                {patient.conditions.map((condition) => (
+                  <li
+                    key={condition}
+                    className="rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)]"
+                  >
+                    {condition}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1.5 text-xs text-[var(--ink-muted)]">None documented</p>
+            )}
+          </div>
+        </div>
+
         {/* Contact Bar */}
         <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--ink-secondary)] sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex items-center gap-2">
@@ -194,10 +243,6 @@ export default function PatientDetailPage() {
           <div className="flex items-center gap-2 sm:col-span-2">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
             <span className="truncate">{patient.address}</span>
-          </div>
-          <div className="hidden items-center gap-2">
-            <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-            <span>{formatDate(patient.date_of_birth)}</span>
           </div>
         </div>
       </section>

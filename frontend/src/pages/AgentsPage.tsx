@@ -17,16 +17,28 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ExtraBanner } from '../components/Extra';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { useToast } from '../context/ToastContext';
+import { useDebounce } from '../hooks/useDebounce';
 import {
   useAgentTasks,
   useApproveAgentTask,
   useEnqueueAgentTask,
+  usePatient,
   usePatientsList,
 } from '../hooks/usePatients';
-import { API_BASE, api } from '../lib/api';
+import { API_BASE, api, describeError } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import type { AgentTask, AgentWorkflowType } from '../types/patient';
+import type { AgentTask, AgentWorkflowType, Patient } from '../types/patient';
 
 const WORKFLOW_OPTIONS: { value: AgentWorkflowType; label: string }[] = [
   { value: 'prior_auth', label: 'Prior Authorization (X12 278)' },
@@ -96,23 +108,44 @@ function taskStatusBadge(status: AgentTask['status']) {
   }
 }
 
+function dedupePatients(list: Patient[]): Patient[] {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    if (seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  });
+}
+
 export default function AgentsPage() {
   const [searchParams] = useSearchParams();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
+  // Patient picker: search the whole roster by name or MRN (not just the first page),
+  // and always include the patient passed in the URL and the one already picked.
+  const urlPatientId = searchParams.get('patientId') ?? '';
+  const [patientSearch, setPatientSearch] = useState('');
+  const debouncedPatientSearch = useDebounce(patientSearch, 200);
   const { data: patientsData } = usePatientsList({
     page: 1,
-    page_size: 120,
+    page_size: 50,
+    q: debouncedPatientSearch,
     sort_by: 'name',
     sort_dir: 'asc',
   });
+  const { data: urlPatient } = usePatient(urlPatientId || undefined);
+  const [pickedPatient, setPickedPatient] = useState<Patient | null>(null);
   const { data: tasks, isLoading, isError, error, refetch } = useAgentTasks();
   const enqueueMutation = useEnqueueAgentTask();
   const approveMutation = useApproveAgentTask();
 
-  const patients = patientsData?.items ?? [];
-  const [patientId, setPatientId] = useState(searchParams.get('patientId') ?? '');
+  const patients = dedupePatients([
+    ...(pickedPatient ? [pickedPatient] : []),
+    ...(urlPatient ? [urlPatient] : []),
+    ...(patientsData?.items ?? []),
+  ]);
+  const [patientId, setPatientId] = useState(urlPatientId);
   const [workflowType, setWorkflowType] = useState<AgentWorkflowType>('prior_auth');
   const [payerName, setPayerName] = useState(PAYERS[0] ?? 'Aetna Commercial');
   const [procedure, setProcedure] = useState('MRI Brain with and without contrast (CPT 70553)');
@@ -173,13 +206,21 @@ export default function AgentsPage() {
       if (parsed.workflow_type) setWorkflowType(parsed.workflow_type);
       if (parsed.clinical_context) setContext(parsed.clinical_context);
 
-      // Auto-match patient by MRN or name if present in roster
-      const matched = patients.find(
-        (p) =>
-          (parsed.mrn && p.mrn.toLowerCase() === parsed.mrn.toLowerCase()) ||
-          (parsed.patient_name && p.full_name.toLowerCase() === parsed.patient_name.toLowerCase()),
-      );
-      if (matched) setPatientId(matched.id);
+      // Match the document's patient by MRN (or exact name) across the whole roster.
+      const lookup = parsed.mrn || parsed.patient_name;
+      if (lookup) {
+        const found = await api.listPatients({ q: lookup, page_size: 5 });
+        const matched = found.items.find(
+          (p) =>
+            (parsed.mrn && p.mrn.toLowerCase() === parsed.mrn.toLowerCase()) ||
+            (parsed.patient_name &&
+              p.full_name.toLowerCase() === parsed.patient_name.toLowerCase()),
+        );
+        if (matched) {
+          setPickedPatient(matched);
+          setPatientId(matched.id);
+        }
+      }
 
       pushToast(
         `Parsed inbound document via ${parsed.model} — dispatch form populated.`,
@@ -214,7 +255,7 @@ export default function AgentsPage() {
       setContext('');
       pushToast('Agent workflow enqueued onto Redis worker queue.', 'success');
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to enqueue agent job.');
+      setFormError(describeError(err, 'Unable to enqueue agent job.'));
     }
   };
 
@@ -237,7 +278,8 @@ export default function AgentsPage() {
       });
       pushToast('Escalation reviewed and approved for payer submission.', 'success');
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Unable to approve task.', 'error');
+      // Show the specific reason (e.g. which code is malformed), not the generic 422 text.
+      pushToast(describeError(err, 'Unable to approve task.'), 'error');
     }
   };
 
@@ -350,61 +392,71 @@ export default function AgentsPage() {
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label
-              htmlFor="agent-patient"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-patient" className="text-xs text-[var(--ink-secondary)]">
               Patient
-            </label>
-            <select
-              id="agent-patient"
-              value={selectedPatientId}
-              onChange={(e) => setPatientId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+            </Label>
+            <Input
+              aria-label="Search patients for this job"
+              placeholder="Search by name or MRN..."
+              value={patientSearch}
+              onChange={(e) => setPatientSearch(e.target.value)}
+              className="h-8 bg-[var(--surface-canvas)]"
+            />
+            <Select
+              items={patients.map((p) => ({ value: p.id, label: `${p.full_name} (${p.mrn})` }))}
+              value={selectedPatientId || null}
+              onValueChange={(v) => {
+                if (!v) return;
+                setPatientId(v);
+                setPickedPatient(patients.find((p) => p.id === v) ?? null);
+              }}
             >
-              {patients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.full_name} ({p.mrn})
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="agent-patient" className="w-full bg-[var(--surface-canvas)]">
+                <SelectValue placeholder="No matching patients" />
+              </SelectTrigger>
+              <SelectContent>
+                {patients.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.full_name} ({p.mrn})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div>
-            <label
-              htmlFor="agent-workflow"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-workflow" className="text-xs text-[var(--ink-secondary)]">
               Workflow Type
-            </label>
-            <select
-              id="agent-workflow"
+            </Label>
+            <Select
+              items={WORKFLOW_OPTIONS}
               value={workflowType}
-              onChange={(e) => setWorkflowType(e.target.value as AgentWorkflowType)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              onValueChange={(v) => v && setWorkflowType(v as AgentWorkflowType)}
             >
-              {WORKFLOW_OPTIONS.map((wf) => (
-                <option key={wf.value} value={wf.value}>
-                  {wf.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="agent-workflow" className="w-full bg-[var(--surface-canvas)]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WORKFLOW_OPTIONS.map((wf) => (
+                  <SelectItem key={wf.value} value={wf.value}>
+                    {wf.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div>
-            <label
-              htmlFor="agent-payer"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-payer" className="text-xs text-[var(--ink-secondary)]">
               Payer / Plan
-            </label>
-            <input
+            </Label>
+            <Input
               id="agent-payer"
               list="payer-suggestions"
               value={payerName}
               onChange={(e) => setPayerName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              className="bg-[var(--surface-canvas)]"
             />
             <datalist id="payer-suggestions">
               {PAYERS.map((payer) => (
@@ -413,48 +465,36 @@ export default function AgentsPage() {
             </datalist>
           </div>
 
-          <div>
-            <label
-              htmlFor="agent-procedure"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-procedure" className="text-xs text-[var(--ink-secondary)]">
               Ordered Procedure / Service
-            </label>
-            <input
+            </Label>
+            <Input
               id="agent-procedure"
-              type="text"
               value={procedure}
               onChange={(e) => setProcedure(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              className="bg-[var(--surface-canvas)]"
             />
           </div>
         </div>
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label
-              htmlFor="agent-context"
-              className="block text-xs font-medium text-[var(--ink-secondary)]"
-            >
+          <div className="flex-1 space-y-1.5">
+            <Label htmlFor="agent-context" className="text-xs text-[var(--ink-secondary)]">
               Coordinator Context (optional)
-            </label>
-            <input
+            </Label>
+            <Input
               id="agent-context"
-              type="text"
               value={context}
               onChange={(e) => setContext(e.target.value)}
               placeholder="e.g., Urgent outpatient diagnostic workup prior to cardiology consult"
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              className="bg-[var(--surface-canvas)]"
             />
           </div>
-          <button
-            type="submit"
-            disabled={enqueueMutation.isPending || !selectedPatientId}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-          >
-            <Play className="h-4 w-4" />
+          <Button type="submit" disabled={enqueueMutation.isPending || !selectedPatientId}>
+            <Play />
             {enqueueMutation.isPending ? 'Enqueuing...' : 'Enqueue Agent Job'}
-          </button>
+          </Button>
         </div>
 
         {formError && (
@@ -573,9 +613,12 @@ export default function AgentsPage() {
                       (task.icd10_codes.length === 0 || task.cpt_codes.length === 0) && (
                         <div className="flex flex-wrap items-end gap-2">
                           {task.icd10_codes.length === 0 && (
-                            <label className="text-[11px] font-medium">
-                              ICD-10 (coder)
-                              <input
+                            <div className="text-[11px] font-medium">
+                              <Label htmlFor={`icd10-${task.id}`} className="text-[11px]">
+                                ICD-10 (coder)
+                              </Label>
+                              <Input
+                                id={`icd10-${task.id}`}
                                 value={codeDrafts[task.id]?.icd10 ?? ''}
                                 onChange={(e) =>
                                   setCodeDrafts((prev) => ({
@@ -587,14 +630,17 @@ export default function AgentsPage() {
                                   }))
                                 }
                                 placeholder="e.g. L40.50"
-                                className="mt-0.5 block w-32 rounded border border-amber-300 bg-white px-2 py-1 font-mono text-xs text-[var(--ink-primary)] dark:bg-slate-900"
+                                className="mt-0.5 h-7 w-32 bg-white font-mono text-xs dark:bg-slate-900"
                               />
-                            </label>
+                            </div>
                           )}
                           {task.cpt_codes.length === 0 && (
-                            <label className="text-[11px] font-medium">
-                              CPT/HCPCS (coder)
-                              <input
+                            <div className="text-[11px] font-medium">
+                              <Label htmlFor={`cpt-${task.id}`} className="text-[11px]">
+                                CPT/HCPCS (coder)
+                              </Label>
+                              <Input
+                                id={`cpt-${task.id}`}
                                 value={codeDrafts[task.id]?.cpt ?? ''}
                                 onChange={(e) =>
                                   setCodeDrafts((prev) => ({
@@ -606,9 +652,9 @@ export default function AgentsPage() {
                                   }))
                                 }
                                 placeholder="e.g. J0129"
-                                className="mt-0.5 block w-32 rounded border border-amber-300 bg-white px-2 py-1 font-mono text-xs text-[var(--ink-primary)] dark:bg-slate-900"
+                                className="mt-0.5 h-7 w-32 bg-white font-mono text-xs dark:bg-slate-900"
                               />
-                            </label>
+                            </div>
                           )}
                         </div>
                       )}

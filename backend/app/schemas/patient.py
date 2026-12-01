@@ -1,6 +1,6 @@
 """Pydantic v2 schemas for patients, clinical notes, and AI summaries."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -165,6 +165,17 @@ class NoteCreate(BaseModel):
         if not stripped:
             raise ValueError("Field cannot be blank.")
         return stripped
+
+    @field_validator("note_timestamp")
+    @classmethod
+    def reject_future_timestamp(cls, value: datetime | None) -> datetime | None:
+        """An encounter can't happen in the future; allow 5 minutes for clock drift."""
+        if value is None:
+            return None
+        aware = value.replace(tzinfo=UTC) if value.tzinfo is None else value
+        if aware > datetime.now(UTC) + timedelta(minutes=5):
+            raise ValueError("Encounter time can't be in the future.")
+        return value
 
     def resolved_timestamp(self) -> datetime:
         """Return provided timestamp (UTC-normalized) or current UTC time."""

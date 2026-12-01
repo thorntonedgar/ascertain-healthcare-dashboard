@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
 import { PatientForm } from '../components/PatientForm';
@@ -11,6 +11,8 @@ export default function PatientFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
+  // Carry the roster query string through edit so the chart's Back link still works.
+  const routeState = useLocation().state as unknown;
   const { pushToast } = useToast();
 
   const { data: existingPatient, isLoading, isError, error, refetch } = usePatient(id);
@@ -21,7 +23,7 @@ export default function PatientFormPage() {
     if (isEditing && id) {
       const updated = await updatePatient.mutateAsync(payload);
       pushToast(`Updated record for ${updated.full_name}.`, 'success');
-      navigate(`/patients/${updated.id}`);
+      navigate(`/patients/${updated.id}`, { state: routeState });
     } else {
       const created = await createPatient.mutateAsync(payload);
       pushToast(`Registered ${created.full_name} (${created.mrn}).`, 'success');
@@ -52,6 +54,7 @@ export default function PatientFormPage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <Link
         to={isEditing && id ? `/patients/${id}` : '/patients'}
+        state={routeState}
         className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -73,7 +76,10 @@ export default function PatientFormPage() {
         initialData={existingPatient}
         isSubmitting={createPatient.isPending || updatePatient.isPending}
         onSubmit={handleSubmit}
-        onCancel={() => navigate(isEditing && id ? `/patients/${id}` : '/patients')}
+        onReloadLatest={async () => (await refetch()).data}
+        onCancel={() =>
+          navigate(isEditing && id ? `/patients/${id}` : '/patients', { state: routeState })
+        }
       />
     </div>
   );

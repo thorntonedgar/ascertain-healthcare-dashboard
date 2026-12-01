@@ -20,6 +20,7 @@ export const queryKeys = {
   detail: (id: string) => ['patients', 'detail', id] as const,
   notes: (id: string) => ['patients', 'notes', id] as const,
   summary: (id: string, model?: string) => ['patients', 'summary', id, model ?? 'default'] as const,
+  summaryAll: (id: string) => ['patients', 'summary', id] as const,
   agentTasks: (patientId?: string) => ['agents', 'tasks', patientId ?? 'all'] as const,
   telemetry: ['system', 'telemetry'] as const,
 };
@@ -80,6 +81,17 @@ export function usePatientSummary(patientId: string | undefined, model?: string)
   });
 }
 
+/** Regenerates a summary on the server (bypassing its cache) and stores the result. */
+export function useRegenerateSummary(patientId: string, model?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.getSummary(patientId, model, true),
+    onSuccess: (summary) => {
+      qc.setQueryData(queryKeys.summary(patientId, model), summary);
+    },
+  });
+}
+
 export function useCreatePatient() {
   const qc = useQueryClient();
   return useMutation({
@@ -116,7 +128,8 @@ export function useAddNote(patientId: string) {
     mutationFn: (payload: NoteCreatePayload) => api.addNote(patientId, payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.notes(patientId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.summary(patientId) });
+      // Prefix match: refresh the summary for every model, not just the default one.
+      void qc.invalidateQueries({ queryKey: queryKeys.summaryAll(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stats });
     },
@@ -129,7 +142,8 @@ export function useDeleteNote(patientId: string) {
     mutationFn: (noteId: string) => api.deleteNote(patientId, noteId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.notes(patientId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.summary(patientId) });
+      // Prefix match: refresh the summary for every model, not just the default one.
+      void qc.invalidateQueries({ queryKey: queryKeys.summaryAll(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stats });
     },

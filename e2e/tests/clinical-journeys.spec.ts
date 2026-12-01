@@ -86,7 +86,8 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     await expect(page.getByText(/improved morning blood pressure readings/i).first()).toBeVisible();
 
     // 5. Delete the note
-    await page.getByRole('button', { name: 'Delete clinical note' }).first().click();
+    await page.getByRole('button', { name: /^Delete .* note from / }).first().click();
+    await page.getByRole('button', { name: 'Delete note', exact: true }).click();
     await expect(page.getByText(/No clinical notes found/i)).toBeVisible();
 
     // 6. Edit patient status

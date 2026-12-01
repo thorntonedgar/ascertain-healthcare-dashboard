@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, api } from '../lib/api';
+import { ApiError, api, describeError } from '../lib/api';
 import {
   formatCategoryLabel,
   formatDate,
@@ -14,6 +14,8 @@ describe('format utilities', () => {
     expect(formatDate(null)).toBe('No visit recorded');
     expect(formatDate('not-a-date')).toBe('not-a-date');
     expect(formatDate('2026-06-15T12:00:00Z')).toContain('2026');
+    // Date-only values (DOB) are calendar dates, not UTC midnight: no off-by-one day.
+    expect(formatDate('1964-07-27')).toBe('Jul 27, 1964');
 
     expect(formatDateTime(null)).toBe('—');
     expect(formatDateTime('invalid')).toBe('invalid');
@@ -141,5 +143,16 @@ describe('api client', () => {
     await api.getPatientFhir('p-1');
     await api.getSystemTelemetry();
     expect(fetchSpy).toHaveBeenCalledTimes(11);
+  });
+});
+
+describe('describeError', () => {
+  it('prefers validation details over the generic message', () => {
+    const err = new ApiError('Request validation failed.', 422, 'validation_error', [
+      { field: 'icd10_codes', message: "Value error, 'X1' is not a valid ICD-10-CM code." },
+    ]);
+    expect(describeError(err, 'fallback')).toBe("'X1' is not a valid ICD-10-CM code.");
+    expect(describeError(new Error('boom'), 'fallback')).toBe('boom');
+    expect(describeError('nope', 'fallback')).toBe('fallback');
   });
 });

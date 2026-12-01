@@ -20,6 +20,7 @@ import { formatDate } from '../lib/format';
 import type { BloodType, Patient, PatientStatus } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
 import { StatusBadge } from './StatusBadge';
+import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
@@ -67,12 +68,15 @@ type SortField = 'name' | 'age' | 'last_visit' | 'status' | 'mrn';
 
 interface PatientRowProps {
   patient: Patient;
+  /** Current roster query string, so the chart's Back link returns to the same view. */
+  rosterSearch: string;
 }
 
-const PatientRow = memo(function PatientRow({ patient }: PatientRowProps) {
+const PatientRow = memo(function PatientRow({ patient, rosterSearch }: PatientRowProps) {
   return (
     <Link
       to={`/patients/${patient.id}`}
+      state={{ rosterSearch }}
       className="grid grid-cols-1 gap-2 border-b border-[var(--border-subtle)] px-4 py-3.5 transition-colors hover:bg-[var(--surface-subtle)]/70 md:grid-cols-[minmax(200px,2.2fr)_110px_80px_130px_130px_110px] md:items-center md:gap-4"
     >
       <div className="min-w-0">
@@ -127,20 +131,69 @@ function dedupeById(patients: Patient[]): Patient[] {
   });
 }
 
-export function PatientList() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
-  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') ?? '');
-  const [bloodTypeFilter, setBloodTypeFilter] = useState<string>(
-    searchParams.get('blood_type') ?? '',
-  );
-  const [sortBy, setSortBy] = useState<SortField>('last_visit');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const [page, setPage] = useState(1);
-  const [viewMode, setViewMode] = useState<'virtual' | 'paginated'>('virtual');
+const SORT_FIELDS: SortField[] = ['name', 'age', 'last_visit', 'status', 'mrn'];
+const SORT_LABELS: Record<SortField, string> = {
+  name: 'Patient name',
+  mrn: 'MRN',
+  age: 'Age',
+  last_visit: 'Last visit',
+  status: 'Status',
+};
 
+export function PatientList() {
+  // The URL is the source of truth for search, filters, sort, page and view, so the
+  // roster survives opening a chart and pressing Back, and the header search works
+  // even when the roster is already on screen.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const statusFilter = searchParams.get('status') ?? '';
+  const bloodTypeFilter = searchParams.get('blood_type') ?? '';
+  const sortParam = searchParams.get('sort') as SortField | null;
+  const sortBy: SortField = sortParam && SORT_FIELDS.includes(sortParam) ? sortParam : 'last_visit';
+  const sortDir: 'asc' | 'desc' = searchParams.get('dir') === 'asc' ? 'asc' : 'desc';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const viewMode: 'virtual' | 'paginated' =
+    searchParams.get('view') === 'paginated' ? 'paginated' : 'virtual';
+
+  const updateParams = useCallback(
+    (changes: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === null || value === '') next.delete(key);
+            else next.set(key, value);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+  const setPage = useCallback(
+    (next: number) => updateParams({ page: next > 1 ? String(next) : null }),
+    [updateParams],
+  );
+
+  // The text box updates instantly; the URL (and the query) follow after a short debounce.
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const lastWrittenQuery = useRef(urlQuery);
   const debouncedSearch = useDebounce(searchInput, 200);
-  const deferredSearch = useDeferredValue(debouncedSearch);
+  useEffect(() => {
+    if (debouncedSearch !== lastWrittenQuery.current) {
+      lastWrittenQuery.current = debouncedSearch;
+      updateParams({ q: debouncedSearch.trim() ? debouncedSearch : null, page: null });
+    }
+  }, [debouncedSearch, updateParams]);
+  useEffect(() => {
+    // A new ?q= from outside (header search, a link) replaces the box's contents.
+    if (urlQuery !== lastWrittenQuery.current) {
+      lastWrittenQuery.current = urlQuery;
+      setSearchInput(urlQuery);
+    }
+  }, [urlQuery]);
+  const deferredSearch = useDeferredValue(urlQuery);
 
   const baseParams = useMemo(
     () => ({
@@ -208,26 +261,32 @@ export function PatientList() {
 
   const handleSort = useCallback(
     (field: SortField) => {
-      setPage(1);
-      if (sortBy === field) {
-        setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-      } else {
-        setSortBy(field);
-        setSortDir(field === 'name' || field === 'mrn' ? 'asc' : 'desc');
-      }
+      const nextDir =
+        sortBy === field
+          ? sortDir === 'asc'
+            ? 'desc'
+            : 'asc'
+          : field === 'name' || field === 'mrn'
+            ? 'asc'
+            : 'desc';
+      updateParams({ sort: field, dir: nextDir, page: null });
     },
-    [sortBy],
+    [sortBy, sortDir, updateParams],
   );
 
   const handleClearFilters = useCallback(() => {
+    lastWrittenQuery.current = '';
     setSearchInput('');
-    setStatusFilter('');
-    setBloodTypeFilter('');
-    setPage(1);
-    setSearchParams({});
-  }, [setSearchParams]);
+    updateParams({ q: null, status: null, blood_type: null, page: null });
+  }, [updateParams]);
 
   const hasActiveFilters = Boolean(searchInput || statusFilter || bloodTypeFilter);
+  const rosterSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
+
+  const sortLabel = (field: SortField) =>
+    `Sort by ${SORT_LABELS[field]}${
+      sortBy === field ? `, currently ${sortDir === 'asc' ? 'ascending' : 'descending'}` : ''
+    }`;
 
   const renderSortIcon = (field: SortField) => {
     if (sortBy !== field) return <ArrowUpDown className="h-3.5 w-3.5 opacity-45" />;
@@ -251,10 +310,7 @@ export function PatientList() {
             <Input
               type="search"
               value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search patients by name, MRN, or email..."
               aria-label="Filter patient roster"
               className="h-9 bg-[var(--surface-canvas)] pr-9 pl-9"
@@ -262,10 +318,7 @@ export function PatientList() {
             {searchInput && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setPage(1);
-                }}
+                onClick={() => setSearchInput('')}
                 aria-label="Clear search"
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               >
@@ -279,10 +332,7 @@ export function PatientList() {
               label="Filter by status"
               items={STATUS_OPTIONS.map((o) => ({ value: o.value || ALL, label: o.label }))}
               value={statusFilter || ALL}
-              onChange={(v) => {
-                setStatusFilter(v === ALL ? '' : v);
-                setPage(1);
-              }}
+              onChange={(v) => updateParams({ status: v === ALL ? null : v, page: null })}
             />
 
             <FilterSelect
@@ -292,11 +342,35 @@ export function PatientList() {
                 ...BLOOD_TYPES.map((bt) => ({ value: bt, label: bt })),
               ]}
               value={bloodTypeFilter || ALL}
-              onChange={(v) => {
-                setBloodTypeFilter(v === ALL ? '' : v);
-                setPage(1);
-              }}
+              onChange={(v) => updateParams({ blood_type: v === ALL ? null : v, page: null })}
             />
+
+            {/* Column headers (and their sort buttons) are hidden on small screens. */}
+            <div className="flex items-center gap-1 md:hidden">
+              <FilterSelect
+                label="Sort by"
+                items={SORT_FIELDS.map((f) => ({ value: f, label: `Sort: ${SORT_LABELS[f]}` }))}
+                value={sortBy}
+                onChange={(v) => {
+                  const field = v as SortField;
+                  updateParams({
+                    sort: field,
+                    dir: field === 'name' || field === 'mrn' ? 'asc' : 'desc',
+                    page: null,
+                  });
+                }}
+              />
+              <Button
+                variant="outline"
+                size="icon-lg"
+                onClick={() =>
+                  updateParams({ dir: sortDir === 'asc' ? 'desc' : 'asc', page: null })
+                }
+                aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}. Click to reverse.`}
+              >
+                {sortDir === 'asc' ? <ArrowUp /> : <ArrowDown />}
+              </Button>
+            </div>
 
             <fieldset
               aria-label="List display mode"
@@ -304,7 +378,8 @@ export function PatientList() {
             >
               <button
                 type="button"
-                onClick={() => setViewMode('virtual')}
+                onClick={() => updateParams({ view: null, page: null })}
+                aria-pressed={viewMode === 'virtual'}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   viewMode === 'virtual'
                     ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
@@ -316,7 +391,8 @@ export function PatientList() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('paginated')}
+                onClick={() => updateParams({ view: 'paginated' })}
+                aria-pressed={viewMode === 'paginated'}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   viewMode === 'paginated'
                     ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
@@ -366,6 +442,7 @@ export function PatientList() {
           <button
             type="button"
             onClick={() => handleSort('name')}
+            aria-label={sortLabel('name')}
             className="inline-flex items-center gap-1 text-left hover:text-[var(--ink-primary)]"
           >
             Patient {renderSortIcon('name')}
@@ -373,6 +450,7 @@ export function PatientList() {
           <button
             type="button"
             onClick={() => handleSort('mrn')}
+            aria-label={sortLabel('mrn')}
             className="inline-flex items-center gap-1 text-left hover:text-[var(--ink-primary)]"
           >
             MRN {renderSortIcon('mrn')}
@@ -380,6 +458,7 @@ export function PatientList() {
           <button
             type="button"
             onClick={() => handleSort('age')}
+            aria-label={sortLabel('age')}
             className="inline-flex items-center gap-1 text-left hover:text-[var(--ink-primary)]"
           >
             Age {renderSortIcon('age')}
@@ -388,6 +467,7 @@ export function PatientList() {
           <button
             type="button"
             onClick={() => handleSort('last_visit')}
+            aria-label={sortLabel('last_visit')}
             className="inline-flex items-center gap-1 text-left hover:text-[var(--ink-primary)]"
           >
             Last Visit {renderSortIcon('last_visit')}
@@ -395,6 +475,7 @@ export function PatientList() {
           <button
             type="button"
             onClick={() => handleSort('status')}
+            aria-label={sortLabel('status')}
             className="inline-flex items-center justify-end gap-1 hover:text-[var(--ink-primary)]"
           >
             Status {renderSortIcon('status')}
@@ -469,7 +550,7 @@ export function PatientList() {
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
                   >
-                    <PatientRow patient={patient} />
+                    <PatientRow patient={patient} rosterSearch={rosterSearch} />
                   </div>
                 );
               })}
@@ -478,7 +559,7 @@ export function PatientList() {
         ) : (
           <div>
             {items.map((patient) => (
-              <PatientRow key={patient.id} patient={patient} />
+              <PatientRow key={patient.id} patient={patient} rosterSearch={rosterSearch} />
             ))}
           </div>
         )}
@@ -493,7 +574,7 @@ export function PatientList() {
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(Math.max(1, page - 1))}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
@@ -502,7 +583,7 @@ export function PatientList() {
               <button
                 type="button"
                 disabled={page >= data.total_pages}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => setPage(page + 1)}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40"
               >
                 Next

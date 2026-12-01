@@ -48,9 +48,43 @@ interface PatientFormProps {
   isSubmitting: boolean;
   onSubmit: (payload: PatientFormPayload) => Promise<void>;
   onCancel: () => void;
+  /** Fetches the current saved record; used to recover from an edit conflict (409). */
+  onReloadLatest?: () => Promise<Patient | undefined>;
 }
 
-export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: PatientFormProps) {
+const CONFLICT_FIELDS: { key: keyof Patient; label: string }[] = [
+  { key: 'first_name', label: 'First name' },
+  { key: 'last_name', label: 'Last name' },
+  { key: 'date_of_birth', label: 'Date of birth' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'address', label: 'Address' },
+  { key: 'blood_type', label: 'Blood type' },
+  { key: 'status', label: 'Care status' },
+  { key: 'allergies', label: 'Allergies' },
+  { key: 'conditions', label: 'Conditions' },
+];
+
+function describeChanges(before: Patient, after: Patient): string[] {
+  const show = (v: unknown) => (Array.isArray(v) ? v.join(', ') || 'none' : String(v ?? '—'));
+  return CONFLICT_FIELDS.filter(({ key }) => show(before[key]) !== show(after[key])).map(
+    ({ key, label }) => `${label}: ${show(before[key])} → ${show(after[key])}`,
+  );
+}
+
+export function PatientForm({
+  initialData,
+  isSubmitting,
+  onSubmit,
+  onCancel,
+  onReloadLatest,
+}: PatientFormProps) {
+  // The saved version these edits are based on. It only moves when the user loads the
+  // latest version on purpose, so a background refetch can never silently turn a
+  // stale edit into an overwrite.
+  const [baseline, setBaseline] = useState<Patient | undefined>(initialData);
+  const [conflict, setConflict] = useState<{ loaded: boolean; changes: string[] } | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [allergies, setAllergies] = useState<string[]>(initialData?.allergies ?? []);
   const [conditions, setConditions] = useState<string[]>(initialData?.conditions ?? []);
   const [allergyInput, setAllergyInput] = useState('');
@@ -119,12 +153,17 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
       allergies,
       conditions,
       ...(values.mrn?.trim() ? { mrn: values.mrn.trim() } : {}),
-      ...(initialData ? { version: initialData.version, last_visit: initialData.last_visit } : {}),
+      ...(baseline ? { version: baseline.version, last_visit: baseline.last_visit } : {}),
     };
 
     try {
       await onSubmit(payload);
+      setConflict(null);
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'conflict' && baseline) {
+        setConflict({ loaded: false, changes: [] });
+        return;
+      }
       if (err instanceof ApiError) {
         setServerError(err.message);
         for (const detail of err.details) {
@@ -154,9 +193,68 @@ export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: P
     );
   };
 
+  const handleReloadLatest = async () => {
+    if (!onReloadLatest || !baseline) return;
+    setReloading(true);
+    try {
+      const latest = await onReloadLatest();
+      if (latest) {
+        setConflict({ loaded: true, changes: describeChanges(baseline, latest) });
+        setBaseline(latest);
+      }
+    } finally {
+      setReloading(false);
+    }
+  };
+
   return (
     <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} noValidate className="space-y-6">
       {serverError && <ErrorBanner title="Could not save patient" message={serverError} />}
+      {conflict && (
+        <div
+          role="alert"
+          className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          {!conflict.loaded ? (
+            <>
+              <p className="font-semibold">
+                Someone else saved this patient while you were editing.
+              </p>
+              <p>Your changes are still in the form. Load their version to see what changed.</p>
+              {onReloadLatest && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleReloadLatest()}
+                  disabled={reloading}
+                >
+                  {reloading ? 'Loading...' : 'Load latest version'}
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">
+                Latest version loaded. Your edits are still in the form.
+              </p>
+              {conflict.changes.length > 0 ? (
+                <>
+                  <p>They changed:</p>
+                  <ul className="list-disc pl-5">
+                    {conflict.changes.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>None of the fields shown here changed.</p>
+              )}
+              <p>Check the form, then save again to apply your version.</p>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Personal Information */}
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">

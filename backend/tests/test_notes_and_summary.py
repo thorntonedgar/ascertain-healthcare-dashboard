@@ -183,3 +183,24 @@ async def test_llm_summary_and_assist_paths() -> None:
     det_settings = Settings(llm_provider="deterministic", gemini_api_key="fake-key")
     res = await summary_service.generate_patient_summary(patient, [note], settings=det_settings)
     assert res.source == "deterministic"
+
+
+async def test_note_rejects_future_encounter_time(client: AsyncClient) -> None:
+    created = await client.post(
+        "/patients",
+        json={
+            "first_name": "Ivy",
+            "last_name": "Stone",
+            "date_of_birth": "1980-02-02",
+            "email": "ivy@example.org",
+            "phone": "(617) 555-0101",
+            "address": "1 Main St, Boston, MA",
+        },
+    )
+    pid = created.json()["id"]
+    future = (datetime.now(UTC) + timedelta(days=365)).isoformat()
+    res = await client.post(f"/patients/{pid}/notes", json={"content": "Seen.", "timestamp": future})
+    assert res.status_code == 422
+    assert "future" in res.json()["error"]["details"][0]["message"]
+    patient = (await client.get(f"/patients/{pid}")).json()
+    assert patient["last_visit"] < future
