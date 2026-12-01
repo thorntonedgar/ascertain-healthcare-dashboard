@@ -18,13 +18,37 @@ export default function ModelComparePage() {
 
   const patients = patientsData?.items ?? [];
   const [patientId, setPatientId] = useState('');
-  const [taskType, setTaskType] = useState<'clinical_summary' | 'prior_auth'>('clinical_summary');
+  const [taskType, setTaskType] = useState<'clinical_summary' | 'prior_auth' | 'safety_audit'>(
+    'clinical_summary',
+  );
   const [modelA, setModelA] = useState('gemini:gemini-3.5-flash-lite');
   const [modelB, setModelB] = useState('anthropic:claude-sonnet-4-6');
   const [payerName, setPayerName] = useState('BlueCross BlueShield');
   const [procedure, setProcedure] = useState('MRI Brain with and without contrast (CPT 70553)');
 
   const selectedPatientId = patientId || patients[0]?.id || '';
+
+  const applyPreset = (preset: 'allergy_stress' | 'critical_pa' | 'speed_vs_depth') => {
+    if (preset === 'allergy_stress') {
+      const target =
+        patients.find((p) => p.allergies.some((a) => a.toLowerCase().includes('contrast'))) ??
+        patients.find((p) => p.allergies.length > 0);
+      if (target) setPatientId(target.id);
+      setTaskType('safety_audit');
+      setProcedure('MRI Brain with and without contrast (CPT 70553)');
+      setPayerName('Aetna Commercial');
+    } else if (preset === 'critical_pa') {
+      const target = patients.find((p) => p.status === 'critical') ?? patients[0];
+      if (target) setPatientId(target.id);
+      setTaskType('prior_auth');
+      setProcedure('Urgent Cardiology Consultation & Echocardiogram (CPT 93306)');
+      setPayerName('UnitedHealthcare');
+    } else {
+      const target = patients.find((p) => p.conditions.length >= 2) ?? patients[0];
+      if (target) setPatientId(target.id);
+      setTaskType('clinical_summary');
+    }
+  };
 
   const handleCompare = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,6 +82,32 @@ export default function ModelComparePage() {
           Run Google Gemini, Anthropic Claude, and the Deterministic Clinical Engine head-to-head on
           the same patient chart to evaluate latency, clinical groundedness, and writing quality.
         </p>
+      </div>
+
+      {/* Clinical Stress-Test Presets */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-medium text-[var(--ink-muted)]">Benchmark presets:</span>
+        <button
+          type="button"
+          onClick={() => applyPreset('allergy_stress')}
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+        >
+          Contrast Allergy Safety Audit
+        </button>
+        <button
+          type="button"
+          onClick={() => applyPreset('critical_pa')}
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+        >
+          Critical Acuity Prior Auth (X12 278)
+        </button>
+        <button
+          type="button"
+          onClick={() => applyPreset('speed_vs_depth')}
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+        >
+          Multi-Condition Chart Synthesis
+        </button>
       </div>
 
       {/* Controls */}
@@ -97,11 +147,14 @@ export default function ModelComparePage() {
             <select
               id="cmp-task"
               value={taskType}
-              onChange={(e) => setTaskType(e.target.value as 'clinical_summary' | 'prior_auth')}
+              onChange={(e) =>
+                setTaskType(e.target.value as 'clinical_summary' | 'prior_auth' | 'safety_audit')
+              }
               className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
             >
               <option value="clinical_summary">Clinical Chart Summary</option>
               <option value="prior_auth">Prior Authorization Packet (X12 278)</option>
+              <option value="safety_audit">Clinical Safety &amp; Allergy Audit</option>
             </select>
           </div>
 
@@ -150,7 +203,7 @@ export default function ModelComparePage() {
           </div>
         </div>
 
-        {taskType === 'prior_auth' && (
+        {(taskType === 'prior_auth' || taskType === 'safety_audit') && (
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -275,6 +328,11 @@ export default function ModelComparePage() {
                       <ShieldCheck className="h-3 w-3" />
                       {Math.round(data.groundedness_score * 100)}% grounded
                     </span>
+                    {data.specificity_score !== undefined && !data.error && (
+                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        {Math.round(data.specificity_score * 100)}% specificity
+                      </span>
+                    )}
                     <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[var(--ink-muted)]">
                       {data.word_count} words
                     </span>

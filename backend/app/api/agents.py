@@ -176,7 +176,10 @@ class ModelCompareRequest(BaseModel):
     """Payload to compare two LLMs side-by-side on the same clinical task."""
 
     patient_id: str = Field(..., min_length=1, max_length=36)
-    task_type: str = Field(default="clinical_summary", pattern="^(clinical_summary|prior_auth)$")
+    task_type: str = Field(
+        default="clinical_summary",
+        pattern="^(clinical_summary|prior_auth|safety_audit)$",
+    )
     model_a: str = Field(default="gemini:gemini-2.5-flash")
     model_b: str = Field(default="anthropic:claude-sonnet-4-6")
     payer_name: str = Field(default="Aetna Commercial")

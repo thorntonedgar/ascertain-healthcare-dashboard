@@ -454,6 +454,10 @@ describe('Ascertain Health UI workflows', () => {
     expect(
       await screen.findByRole('heading', { name: /multi-model comparison arena/i }),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /contrast allergy safety audit/i }));
+    await user.click(screen.getByRole('button', { name: /critical acuity prior auth/i }));
+    await user.click(screen.getByRole('button', { name: /multi-condition chart synthesis/i }));
+    await user.click(screen.getByRole('button', { name: /swap models/i }));
     await user.click(screen.getByRole('button', { name: /run side-by-side comparison/i }));
     expect(await screen.findByText('Gemini summary output.')).toBeInTheDocument();
     expect(screen.getByText('Claude summary output.')).toBeInTheDocument();

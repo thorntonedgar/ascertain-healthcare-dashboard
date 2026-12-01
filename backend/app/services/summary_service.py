@@ -355,16 +355,48 @@ async def assist_clinical_note(
 
 
 def _score_groundedness(output_text: str, patient: Patient) -> float:
-    """Measure % of core patient facts (name, blood type, conditions) faithfully cited."""
+    """Token-aware groundedness score: tolerates clinical abbreviations like 'Chronic Kidney Disease (CKD) Stage 3'."""
     lowered = output_text.lower()
-    checks = [
+    checks: list[bool] = [
         patient.last_name.lower() in lowered or patient.first_name.lower() in lowered,
         patient.blood_type.lower() in lowered,
-        *[cond.lower() in lowered for cond in (patient.conditions or [])],
     ]
+    for cond in patient.conditions or []:
+        cond_lower = cond.lower()
+        if cond_lower in lowered:
+            checks.append(True)
+        else:
+            # Token-overlap fallback so parenthetical abbreviations like "(CKD)" still match
+            tokens = [t for t in cond_lower.split() if len(t) >= 3]
+            checks.append(bool(tokens) and all(tok in lowered for tok in tokens))
     if not checks:
         return 1.0
     return round(sum(int(c) for c in checks) / len(checks), 2)
+
+
+def _score_clinical_specificity(output_text: str, patient: Patient, notes: list[PatientNote]) -> dict[str, object]:
+    """Score concrete clinical detail: vitals, clinician citations, allergy safety, and structured reasoning."""
+    lowered = output_text.lower()
+    checks: dict[str, bool] = {
+        "cites_vitals_or_labs": any(
+            marker in lowered for marker in ("mmhg", "bpm", "spo2", "hba1c", "electrolytes", "lipid")
+        ),
+        "cites_allergy_status": (
+            any(a.lower() in lowered for a in patient.allergies)
+            if patient.allergies
+            else ("nkda" in lowered or "no known" in lowered or "no documented allerg" in lowered)
+        ),
+        "cites_clinician_or_timeline": any(
+            marker in lowered for marker in ("dr.", "90-day", "90 days", "follow-up", "7 days", "recheck")
+        ),
+        "cites_care_plan": any(
+            marker in lowered for marker in ("plan", "recommend", "monitor", "continue", "escalat", "alternative")
+        ),
+    }
+    if not notes:
+        checks["cites_vitals_or_labs"] = "no clinical" in lowered or "baseline" in lowered or "missing" in lowered
+    score = round(sum(int(v) for v in checks.values()) / len(checks), 2)
+    return {"score": score, "checks": checks}
 
 
 async def compare_models_for_patient(
@@ -392,6 +424,23 @@ async def compare_models_for_patient(
             f"Conditions: {', '.join(patient.conditions) or 'None'}\n"
             f"Allergies: {', '.join(patient.allergies) or 'NKDA'}\n"
             f"Notes: {' | '.join(n.content for n in notes[:4]) or 'No notes on file'}"
+        )
+    elif task_type == "safety_audit":
+        prompt = (
+            "You are a senior clinical safety auditor reviewing an order for contraindications, "
+            "allergy conflicts, missing documentation, and payer denial risks. Use ONLY chart facts. "
+            "Explicitly state: (1) Safety & Allergy Risks (cite exact allergies or NKDA), "
+            "(2) Evidence Gaps or Vitals/Labs from notes, (3) Escalation Decision (APPROVE vs ESCALATE) "
+            "and concrete alternative if contraindicated.\n\n"
+            f"Ordered Service: {procedure_or_service} (Payer: {payer_name})\n"
+            f"Patient: {patient.full_name} ({patient.mrn}, age {patient.age}, blood type {patient.blood_type}, status {patient.status})\n"
+            f"Conditions: {', '.join(patient.conditions) or 'None'}\n"
+            f"Allergies: {', '.join(patient.allergies) or 'NKDA'}\n"
+            f"Clinical Notes:\n"
+            + (
+                "\n".join(f"- [{n.category} by {n.author}]: {n.content}" for n in notes[:5])
+                or "No clinical notes on file."
+            )
         )
     else:
         prompt = _build_summary_prompt(patient, notes)
@@ -430,6 +479,7 @@ async def compare_models_for_patient(
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if llm_res is not None:
             output, resolved_model = llm_res
+            spec = _score_clinical_specificity(output, patient, notes)
             return {
                 "requested_model": model_selector,
                 "provider": provider or "llm",
@@ -439,6 +489,8 @@ async def compare_models_for_patient(
                 "latency_ms": latency_ms,
                 "word_count": len(output.split()),
                 "groundedness_score": _score_groundedness(output, patient),
+                "specificity_score": spec["score"],
+                "rubric_checks": spec["checks"],
                 "output": output,
             }
 
@@ -451,6 +503,8 @@ async def compare_models_for_patient(
             "latency_ms": latency_ms,
             "word_count": 0,
             "groundedness_score": 0.0,
+            "specificity_score": 0.0,
+            "rubric_checks": {},
             "output": None,
         }
 

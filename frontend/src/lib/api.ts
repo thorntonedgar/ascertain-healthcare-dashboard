@@ -256,7 +256,7 @@ export const api = {
 
   compareLlmModels(payload: {
     patient_id: string;
-    task_type: 'clinical_summary' | 'prior_auth';
+    task_type: 'clinical_summary' | 'prior_auth' | 'safety_audit';
     model_a: string;
     model_b: string;
     payer_name?: string;
@@ -276,6 +276,8 @@ export const api = {
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
+      specificity_score?: number;
+      rubric_checks?: Record<string, boolean>;
       output: string | null;
     };
     model_b: {
@@ -287,6 +289,8 @@ export const api = {
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
+      specificity_score?: number;
+      rubric_checks?: Record<string, boolean>;
       output: string | null;
     };
   }> {
