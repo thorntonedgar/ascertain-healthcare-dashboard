@@ -164,6 +164,7 @@ const PROMPT_LOG: PromptEntry[] = [
       'Agent-specific contrast allergies',
       'Extra badges + README split',
     ],
+    commit: '5d68931',
   },
   {
     step: 14,
@@ -172,10 +173,105 @@ const PROMPT_LOG: PromptEntry[] = [
     outcome:
       'The review found that the new rules still coded "MRI brain with IV contrast" as a no-contrast study, escalated every eligibility check, missed "IV dye" allergies, coded transesophageal echos as transthoracic, and left uncoded prior auths with no way to reach a 278. Imaging codes now depend on the contrast the order states, coding rules apply only to prior auths, approvers can enter missing codes, and the LLM prompt tells the model not to invent codes. The pass also fixed list paging during filter changes, case-insensitive filters and the dashboard age date.',
     artifacts: ['Contrast-aware imaging codes', 'Coder codes on approval', '19 rule cases'],
+    commit: '4bb786c',
+  },
+  {
+    step: 15,
+    title: 'Adopting shadcn/ui on Base UI',
+    prompt:
+      "What's the hot 2026 React design library, can we use it? What are we using now? ... Yeah, add shadcn.",
+    outcome:
+      "The app had no component library, only hand-written Tailwind. Added shadcn/ui on Base UI (its default since July 2026) where keyboard and focus handling matter most: form inputs, selects, the mobile navigation sheet and Sonner toasts behind the existing pushToast API. Pointed shadcn's color tokens at the existing teal palette so there is one theme and one dark mode, and kept the current font instead of the preset's Geist.",
+    artifacts: ['shadcn/ui + Base UI', 'Mobile nav Sheet', 'Sonner toasts'],
+    commit: '2ae2af2',
+  },
+  {
+    step: 16,
+    title: 'UX and User-Journey Review',
+    prompt:
+      'Find any remaining issues in the codebase, especially from a UX/UI user-journey perspective. ... Yes, fix all 15.',
+    outcome:
+      "Walking the journeys in a browser confirmed four bugs: the header search did nothing on the roster, Back from a chart lost the search, DOB showed a day early west of UTC, and the Agents picker could show one patient while submitting another. Roster state now lives in the URL. Allergies show in the chart header. Notes ask before deleting. Edit conflicts keep the user's changes and list what someone else changed. An error boundary keeps the sidebar on screen if a page fails to load.",
+    artifacts: ['URL-driven roster', '409 conflict recovery', 'Error boundary'],
+    commit: 'f759ee2',
+  },
+  {
+    step: 17,
+    title: 'Public GitHub Repository',
+    prompt: 'Create a public GitHub repo and push it.',
+    outcome:
+      'Before publishing, scanned every commit for API keys and private keys and confirmed the real keys in the local .env never appear in history. Created the public repo and pushed main.',
+    artifacts: ['Secret scan of full history', 'Public repo'],
+  },
+  {
+    step: 18,
+    title: 'First CI Run on GitHub',
+    prompt: 'Check if CI passed and fix any failures.',
+    outcome:
+      "All 31 backend tests passed, but coverage read 84% against the 89% gate. Coverage on Python 3.13 was losing track of SQLAlchemy's greenlets after each awaited query; locally, Python 3.15 hid the gap. One coverage setting fixed it. Midway, the laptop disk filled up and Docker's build cache had become corrupt; pruning it freed 14 GB.",
+    artifacts: ['concurrency = greenlet', 'All 4 CI jobs green'],
+    commit: '8b08b34',
+  },
+  {
+    step: 19,
+    title: 'Current Versions, Zero Warnings',
+    prompt: 'Update them ... fix all warnings please and all versions.',
+    outcome:
+      'Moved CI actions off Node 20, moved to Python 3.15, Node 26 LTS, nginx 1.30, Redis 8, ty 1.0 and TypeScript 7, and pinned uv. TypeScript 7 drops baseUrl and the compiler API that openapi-typescript needs, so codegen now runs from its own folder with TypeScript 5. Postgres stays on 18, the newest Cloud SQL offers. CI now shows no warnings.',
+    artifacts: ['TypeScript 7', 'Python 3.15', '0 CI warnings'],
+    commit: '6fa331c',
+  },
+  {
+    step: 20,
+    title: 'Low-Cost Deploy to Google Cloud',
+    prompt:
+      "I want to get this deployed on GCP, but I don't want to spend a lot. Is there an easy way? ... Cloud SQL. ... Billing is reopened, go ahead and deploy.",
+    outcome:
+      "Deployed to a new project on two Cloud Run services that scale to zero, plus the smallest Cloud SQL Postgres, for about $9 a month, with a $15 budget alert. The old script could not have worked: it asked for a tier that Postgres 18's default edition lacks, and it set a new database password on every run. Redis is now optional, so the deploy needs no Redis or worker, and the Agents page stops reconnecting when there is no live stream, so an open tab doesn't keep an instance billed. LLM keys go to Secret Manager.",
+    artifacts: ['Cloud Run + Cloud SQL', 'Secret Manager', '~$9/month'],
+    commit: '105c7c6',
+  },
+  {
+    step: 21,
+    title: 'Terraform to Match the Deploy Script',
+    prompt: 'Update the Terraform to match the deploy script, and update the prompt history.',
+    outcome:
+      'Rewrote the Terraform to build the same low-cost setup as the script, on the current Google provider, and checked it with a read-only plan against the live project: 7 resources taken over, nothing destroyed. Fixed cloudbuild.yaml, which pointed at a secret that did not exist and left Redis on. Added steps 15 to 21 to this page.',
+    artifacts: ['Terraform = deploy.sh', 'adopt_existing.tf.example', 'Plan: 0 to destroy'],
   },
 ];
 
 const CAUGHT_BUGS = [
+  {
+    title: 'Coverage Gate Failed Only on CI',
+    detector: 'GitHub Actions (first run)',
+    detail:
+      'Coverage read 84% on CI and 90% locally. Python 3.13 (CI) does not follow the greenlets SQLAlchemy\'s async engine runs queries in, so every line after an awaited query counted as missed. Python 3.15 (local) traces them anyway. Setting concurrency = ["greenlet", "thread"] fixed it.',
+  },
+  {
+    title: 'Date of Birth Shown a Day Early',
+    detector: 'UX review in the browser',
+    detail:
+      'new Date("1964-07-27") means UTC midnight, which displays as July 26 anywhere west of UTC. Date-only values are now parsed as local calendar dates.',
+  },
+  {
+    title: 'Agents Page Could Submit a Different Patient Than It Showed',
+    detector: 'UX review in the browser',
+    detail:
+      'The picker loaded only the first 120 patients. When a chart linked to patient 121+, the select displayed the first option while the form submitted the linked patient. The picker now searches the whole roster and always includes the linked patient.',
+  },
+  {
+    title: 'Deploy Script Could Never Have Worked',
+    detector: 'Review before the first real deploy',
+    detail:
+      'Cloud SQL Postgres 18 defaults to Enterprise Plus, which has no db-f1-micro tier, and the script made a new random database password on every run. It now asks for the Enterprise edition, keeps the URL in Secret Manager, and reuses it.',
+  },
+  {
+    title: "Docker Build Copied the Host's node_modules",
+    detector: 'Version upgrade review',
+    detail:
+      "The frontend Dockerfile ran npm ci and then COPY . ., overwriting the Linux install with the Mac's node_modules (native binaries included), plus coverage and dist. Added .dockerignore files.",
+  },
   {
     title: 'Optimistic Lock Checked in Python, Not in the UPDATE',
     detector: 'Manual code review',

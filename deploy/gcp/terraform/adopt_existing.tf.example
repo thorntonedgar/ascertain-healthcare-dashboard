@@ -1,0 +1,47 @@
+# Copy to adopt_existing.tf to manage a project that deploy.sh already set up, so
+# Terraform takes over the existing resources instead of trying to create them.
+# Terraform will then set a new database password and store it as a new secret
+# version; the backend picks it up on its next deploy (it reads version "latest").
+# Delete this file after the first successful apply.
+
+import {
+  to = google_artifact_registry_repository.repo
+  id = "projects/${var.project_id}/locations/${var.region}/repositories/ascertain-health"
+}
+
+import {
+  to = google_sql_database_instance.postgres
+  id = "projects/${var.project_id}/instances/ascertain-pg"
+}
+
+import {
+  to = google_sql_database.app_db
+  id = "projects/${var.project_id}/instances/ascertain-pg/databases/ascertain_health"
+}
+
+import {
+  to = google_sql_user.app_user
+  id = "${var.project_id}/ascertain-pg/ascertain"
+}
+
+import {
+  to = google_secret_manager_secret.database_url
+  id = "projects/${var.project_id}/secrets/ascertain-database-url"
+}
+
+import {
+  to = google_cloud_run_v2_service.backend
+  id = "projects/${var.project_id}/locations/${var.region}/services/ascertain-backend"
+}
+
+import {
+  to = google_cloud_run_v2_service.frontend
+  id = "projects/${var.project_id}/locations/${var.region}/services/ascertain-frontend"
+}
+
+# If you deployed with INCLUDE_LLM_KEYS=1, also import the key secrets you pass in
+# llm_api_keys, for example:
+# import {
+#   to = google_secret_manager_secret.llm["GEMINI_API_KEY"]
+#   id = "projects/${var.project_id}/secrets/ascertain-gemini-api-key"
+# }

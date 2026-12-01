@@ -97,7 +97,7 @@ The UI marks every extra with an **Extra** badge. They are demos, not production
 | **Rule regression cases** | `backend/evals/` holds 19 cases for the coding and escalation rules. | They test the rules, not an LLM. Only `--live-llm` sends the summary check through a model. |
 | **TLA+ model** (`formal/`) | Models the patient lifecycle and version check; `everystate` explores 3.7M states with no violations, and `everystate conform` checks a recorded API run against the model. | Checks the design, not the code. Needs the `everystate` binary. |
 | **CLI** | `uv run --directory backend ascertain --json ...` drives the API from a shell or an AI agent. See [AGENTS.md](AGENTS.md). | |
-| **GCP deploy** (`deploy/gcp/`) | Live at https://ascertain-frontend-4op54ykgmq-uc.a.run.app (API docs: https://ascertain-backend-4op54ykgmq-uc.a.run.app/docs). See "Deploying to Google Cloud" below. | Runs without Redis or the worker to keep cost down. The Terraform in `deploy/gcp/terraform/` hasn't been updated to match the script. |
+| **GCP deploy** (`deploy/gcp/`) | Live at https://ascertain-frontend-4op54ykgmq-uc.a.run.app (API docs: https://ascertain-backend-4op54ykgmq-uc.a.run.app/docs). See "Deploying to Google Cloud" below. | Runs without Redis or the worker to keep cost down. |
 | **Architecture** and **How I Built This** pages | A system diagram with live health readings, and the prompt log from building this with an AI coding agent, including the defects caught in review. | |
 
 ## Tests and checks
@@ -162,6 +162,30 @@ What the script does to keep cost down:
 - **No Redis or worker:** `REDIS_URL` is empty, so agent jobs run inside the request and summaries aren't cached.
 - **Images:** tagged with the commit SHA, and only the 3 newest per service are kept.
 - **Secrets:** the database URL and any LLM keys live in Secret Manager, not in plain environment variables.
+
+### Terraform and Cloud Build
+
+`deploy/gcp/terraform/` builds the same setup as Terraform. Terraform doesn't build images, so push them first, then apply with the same tag:
+
+```bash
+gcloud builds submit backend --tag us-central1-docker.pkg.dev/ascertain-demo-XXXX/ascertain-health/backend:$(git rev-parse --short HEAD)
+```
+
+```bash
+gcloud builds submit frontend --tag us-central1-docker.pkg.dev/ascertain-demo-XXXX/ascertain-health/frontend:$(git rev-parse --short HEAD)
+```
+
+```bash
+cd deploy/gcp/terraform && terraform init && terraform apply -var project_id=ascertain-demo-XXXX -var image_tag=$(git rev-parse --short HEAD)
+```
+
+Pass `-var 'llm_api_keys={GEMINI_API_KEY="..."}'` to store LLM keys, and `-var db_running=false` to pause the database. To manage a project that `deploy.sh` already set up, copy `adopt_existing.tf.example` to `adopt_existing.tf` before the first apply. Terraform then takes over the existing resources instead of recreating them. A dry run (`terraform plan`) against the live project shows no deletions.
+
+`deploy/gcp/cloudbuild.yaml` rebuilds both images and redeploys with the same settings, keeping any LLM key secrets the service already has:
+
+```bash
+gcloud builds submit --config deploy/gcp/cloudbuild.yaml --substitutions SHORT_SHA=$(git rev-parse --short HEAD)
+```
 
 ## What I'd do next, and what I left out
 
