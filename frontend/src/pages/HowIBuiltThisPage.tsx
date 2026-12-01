@@ -1,0 +1,268 @@
+import { BookOpen, CheckCircle2, GitCommitHorizontal, ShieldAlert, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+interface PromptEntry {
+  step: number;
+  title: string;
+  prompt: string;
+  outcome: string;
+  artifacts: string[];
+  commit?: string;
+}
+
+const PROMPT_LOG: PromptEntry[] = [
+  {
+    step: 1,
+    title: 'Full-Stack Foundation, Core Clinical Workflows & GCP Readiness',
+    prompt:
+      'Build the full-stack Healthcare Dashboard (React TypeScript + FastAPI + PostgreSQL) to an extreme production standard: complete all core parts and stretch goals, target near-100% test coverage, strict typing, linting, Playwright E2E tests, integrated LLM clinical summaries, formal verification, clean git history, and GCP Cloud Run deployment configs.',
+    outcome:
+      'Scaffolded FastAPI async backend with SQLAlchemy 2.0, Alembic migrations, optimistic concurrency locking, 120-patient clinical seeder, structured JSON logging, and React 19 + TanStack Virtual + Recharts + Zod dashboard with Dark/Light themes, Docker Compose, GitHub Actions CI, Terraform, and Cloud Build.',
+    artifacts: [
+      '120 seeded patients + notes',
+      'TanStack Virtual 100+ roster',
+      'GCP Cloud Run + Terraform',
+    ],
+    commit: '1acf393',
+  },
+  {
+    step: 2,
+    title: 'Rust-Native Formal Verification with everystate',
+    prompt: 'Use everystate instead of traditional Java TLC for the TLA+ formal verification.',
+    outcome:
+      'Authored PatientWorkflow.tla modeling concurrent clinician reads/updates, optimistic lock rejections (409 Conflict), cascade deletes, and summary consistency. Exhaustively model-checked with everystate (Rust) in 1 second: 3,716,819 states generated, 290,885 distinct states, depth 23, 0 invariant violations.',
+    artifacts: ['formal/PatientWorkflow.tla', '3.7M states · 0 errors', 'NoOrphanedNotes proven'],
+    commit: '1acf393',
+  },
+  {
+    step: 3,
+    title: 'Ascertain FDE Workflows, Live Gemini LLM, Redis Queue & System Design',
+    prompt:
+      'Wire in a live Gemini API key (<GEMINI_API_KEY_REDACTED>, stored only in gitignored .env) to power real LLM features tailored to Ascertain’s Forward Deployed Engineer mission (prior authorizations, referrals, eligibility, EHR/FHIR integrations, guardrails, escalation paths). Add Redis and an async job queue, plus an interactive System Design Diagram page in React.',
+    outcome:
+      'Added Redis 7 (TTL summary cache + FIFO job queue), a dedicated Python async worker container, Prior Auth (X12 278) / Referral / Eligibility / Chart Audit agent workflows with ICD-10/CPT mapping and human-in-the-loop escalation approval, HL7 FHIR R4 Bundle export, and the interactive /architecture SVG diagram with live telemetry.',
+    artifacts: [
+      'Redis 7 + Python worker',
+      '/agents Prior Auth queue',
+      '/architecture live SVG',
+      'HL7 FHIR R4 export',
+    ],
+    commit: '3c16471',
+  },
+  {
+    step: 4,
+    title: 'State-of-the-Art Python (uv + ruff + ty) & TypeScript (Biome) Tooling',
+    prompt:
+      'What else can we do to 10x this project? Use uv, ty, and ruff for Python if not already configured, and adopt state-of-the-art tooling for TypeScript.',
+    outcome:
+      'Upgraded Python to the full Astral trifecta (uv + ruff + ty 0.0.115) and replaced legacy ESLint + Prettier with Biome 2.6.9 (linting and formatting all 30 TS/TSX/Tailwind v4 files in 8ms). Proposed five Ascertain-specific 10x capabilities.',
+    artifacts: ['uv + ruff + ty (0 diagnostics)', 'Biome 2.6.9 (8ms check)'],
+    commit: '07cf035',
+  },
+  {
+    step: 5,
+    title: 'PostgreSQL 18 Upgrade',
+    prompt: 'Ensure the stack is running PostgreSQL 18 everywhere.',
+    outcome:
+      'Upgraded Docker Compose to postgres:18-alpine (with PG 18 /var/lib/postgresql volume layout), Cloud SQL Terraform & deploy scripts to POSTGRES_18, and verified PostgreSQL 18.7 live with Alembic migrations and 120 seeded records.',
+    artifacts: ['PostgreSQL 18.7 live', 'Cloud SQL POSTGRES_18'],
+    commit: '373d739',
+  },
+  {
+    step: 6,
+    title: 'Shipping All Five 10x Forward Deployed Engineer Capabilities',
+    prompt: 'Build all five proposed 10x features end to end.',
+    outcome:
+      'Delivered (1) Redis Pub/Sub real-time SSE streaming on /agents, (2) ANSI X12 278/270 EDI payload generator + Referral Fax/PDF intake parser powered by Gemini 2.5 Flash, (3) 8-case clinical LLM & guardrails evaluation harness scoring 100% across escalation, coding, and faithfulness, (4) everystate conform proving real FastAPI runtime traces conform to PatientWorkflow.tla, and (5) OpenAPI → TypeScript contract generation via openapi-typescript.',
+    artifacts: [
+      'Redis Pub/Sub SSE',
+      'X12 278/270 EDI + PDF intake',
+      '8-case Eval Scorecard (100%)',
+      'everystate conform (9/9 matched)',
+      'openapi-typescript',
+    ],
+    commit: '2059cb1',
+  },
+  {
+    step: 7,
+    title: 'Latest Stable Dependencies & Zero Vulnerabilities',
+    prompt: 'Upgrade all packages, dependencies, and base images to their latest versions.',
+    outcome:
+      'Upgraded frontend to Vite 8 (Rolldown), Vitest 5, Recharts 3, Zod 4, Lucide 1, and Biome 2.6.9 with 0 npm vulnerabilities (-218 legacy packages), updated backend packages via uv lock --upgrade, and bumped Docker/CI runtimes to Python 3.13 and Node 24.',
+    artifacts: ['Vite 8 + Vitest 5 + Zod 4', '0 npm vulnerabilities', 'Python 3.13 + Node 24'],
+    commit: 'a4c2259',
+  },
+  {
+    step: 8,
+    title: 'Transparent Build Log ("How I Built This")',
+    prompt:
+      'Create a dedicated "How I Built This" page inside the app that documents the cleaned-up prompt history and engineering decisions behind the project.',
+    outcome:
+      'Built this page (/how-i-built-this) with full prompt transparency, secret redaction, commit traceability, and a summary of real defects caught by the automated verification stack.',
+    artifacts: ['/how-i-built-this', 'Full prompt & commit lineage'],
+  },
+];
+
+const CAUGHT_BUGS = [
+  {
+    title: 'Production Rollup Circular Chunk Split',
+    detector: 'Playwright E2E against Docker Nginx',
+    detail:
+      'Manual chunk splitting between React and TanStack Query passed Vitest unit tests but caused a blank page in the production Nginx bundle. Playwright E2E caught it immediately and verified the fix.',
+  },
+  {
+    title: 'Contrast Allergy Escalation Threshold Gap',
+    detector: 'Golden Clinical Eval Harness (evals/run_evals.py)',
+    detail:
+      'Initial confidence penalty (-0.12 from 0.94 -> 0.82) left contrast-allergy MRI orders just above the 0.80 auto-escalation cutoff. The eval harness flagged 62% escalation accuracy and drove a hard safety rule that always escalates allergy conflicts (now 100%).',
+  },
+  {
+    title: 'Background Worker Healthcheck Inheritance',
+    detector: 'Docker Compose --wait',
+    detail:
+      'Reusing the backend image caused the Redis worker container to inherit the HTTP /health probe. Adding a dedicated Redis-ping healthcheck made all 5 containers report healthy reliably.',
+  },
+];
+
+export default function HowIBuiltThisPage() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-8">
+      {/* Header */}
+      <header className="space-y-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
+            <BookOpen className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+            How I Built This
+          </h1>
+        </div>
+        <p className="max-w-[70ch] text-sm leading-relaxed text-[var(--ink-secondary)]">
+          This application was engineered through an iterative, human-directed AI workflow — pairing
+          crisp architectural specifications with hard automated verification gates (
+          <code className="font-mono text-xs">ty</code>,{' '}
+          <code className="font-mono text-xs">ruff</code>,{' '}
+          <code className="font-mono text-xs">Biome</code>,{' '}
+          <code className="font-mono text-xs">everystate</code> TLA+ model checking &amp; trace
+          conformance, clinical evals, and full-stack Playwright E2E tests). Below is the complete,
+          cleaned-up prompt log (with credentials redacted) and what each iteration shipped.
+        </p>
+
+        <div className="flex flex-wrap gap-2 pt-1 text-xs">
+          <Link
+            to="/architecture"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+          >
+            Inspect Live Architecture Diagram
+          </Link>
+          <Link
+            to="/agents"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+          >
+            Try the AI Prior Auth Queue
+          </Link>
+        </div>
+      </header>
+
+      {/* Prompt Timeline */}
+      <section aria-labelledby="prompt-timeline-heading" className="space-y-4">
+        <h2
+          id="prompt-timeline-heading"
+          className="text-lg font-semibold tracking-[-0.01em] text-[var(--ink-primary)]"
+        >
+          Prompt-by-Prompt Build Log
+        </h2>
+
+        <ol className="relative space-y-5 border-l border-[var(--border-subtle)] pl-6">
+          {PROMPT_LOG.map((entry) => (
+            <li key={entry.step} className="relative">
+              <span
+                aria-hidden="true"
+                className="absolute -left-[33px] top-1 flex h-6 w-6 items-center justify-center rounded-full border border-teal-600/30 bg-[var(--surface-card)] font-mono text-[11px] font-semibold text-teal-700 tabular-nums dark:border-teal-400/30 dark:text-teal-300"
+              >
+                {entry.step}
+              </span>
+
+              <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
+                    {entry.title}
+                  </h3>
+                  {entry.commit && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+                      <GitCommitHorizontal className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      {entry.commit}
+                    </span>
+                  )}
+                </div>
+
+                {/* Cleaned-up User Prompt */}
+                <blockquote className="mt-3 rounded-lg bg-[var(--surface-canvas)] px-4 py-3 text-sm leading-relaxed text-[var(--ink-primary)]">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                    <Sparkles className="h-3 w-3" />
+                    Prompt
+                  </div>
+                  “{entry.prompt}”
+                </blockquote>
+
+                {/* Engineering Outcome */}
+                <p className="mt-3 max-w-[70ch] text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  {entry.outcome}
+                </p>
+
+                {/* Key Deliverables */}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {entry.artifacts.map((artifact) => (
+                    <span
+                      key={artifact}
+                      className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-primary)]"
+                    >
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                      {artifact}
+                    </span>
+                  ))}
+                </div>
+              </article>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Real Bugs Caught by Automated Verification */}
+      <section
+        aria-labelledby="verification-catches-heading"
+        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5"
+      >
+        <div className="flex items-center gap-2">
+          <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <h2
+            id="verification-catches-heading"
+            className="text-base font-semibold tracking-[-0.01em] text-[var(--ink-primary)]"
+          >
+            Real Defects Caught During Verification
+          </h2>
+        </div>
+        <p className="mt-1 text-xs text-[var(--ink-muted)]">
+          Why we layered unit tests, clinical evals, formal verification, and containerized E2E
+          tests instead of relying on unit tests alone:
+        </p>
+
+        <div className="mt-4 divide-y divide-[var(--border-subtle)]">
+          {CAUGHT_BUGS.map((bug) => (
+            <div key={bug.title} className="py-3.5 first:pt-1 last:pb-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[var(--ink-primary)]">{bug.title}</span>
+                <span className="rounded bg-amber-50 px-2 py-0.5 font-mono text-[11px] text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                  Caught by: {bug.detector}
+                </span>
+              </div>
+              <p className="mt-1 max-w-[72ch] text-xs leading-relaxed text-[var(--ink-secondary)]">
+                {bug.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   Bot,
   LayoutDashboard,
   Menu,
@@ -21,6 +22,7 @@ const navItems = [
   { to: '/patients', label: 'Patients', icon: Users, end: false },
   { to: '/agents', label: 'AI Agents', icon: Bot, end: false },
   { to: '/architecture', label: 'Architecture', icon: Network, end: false },
+  { to: '/how-i-built-this', label: 'How I Built This', icon: BookOpen, end: false },
 ];
 
 export function AppLayout() {

@@ -396,4 +396,11 @@ describe('Ascertain Health UI workflows', () => {
     await user.click(screen.getByText('Redis 7 Cache & Queue'));
     expect(screen.getByText(/Caching & Messaging Tier/i)).toBeInTheDocument();
   });
+
+  it('renders How I Built This prompt log page', async () => {
+    renderWithProviders(<AppRoutes />, ['/how-i-built-this']);
+    expect(await screen.findByRole('heading', { name: 'How I Built This' })).toBeInTheDocument();
+    expect(screen.getByText(/Prompt-by-Prompt Build Log/i)).toBeInTheDocument();
+    expect(screen.getByText(/Real Defects Caught During Verification/i)).toBeInTheDocument();
+  });
 });
