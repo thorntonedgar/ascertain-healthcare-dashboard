@@ -399,46 +399,59 @@ async def compare_models_for_patient(
     async def _run_one(model_selector: str) -> dict[str, object]:
         t0 = time.perf_counter()
         provider, override_model = _parse_model_selector(model_selector)
-        fallback_reason: str | None = None
+        error_message: str | None = None
         llm_res: tuple[str, str] | None = None
 
-        if provider != "deterministic":
-            try:
-                if provider == "gemini" and cfg.gemini_api_key:
-                    llm_res = await _call_gemini(prompt, cfg, model_override=override_model)
-                elif provider == "anthropic" and cfg.anthropic_api_key:
-                    llm_res = await _call_anthropic(prompt, cfg, model_override=override_model)
-                elif provider == "openai" and cfg.openai_api_key:
-                    llm_res = await _call_openai(prompt, cfg, model_override=override_model)
-                else:
-                    llm_res = await _invoke_llm_if_configured(prompt, cfg, model_id=model_selector)
-            except httpx.HTTPStatusError as exc:
-                fallback_reason = (
-                    f"{model_selector} returned HTTP {exc.response.status_code} "
-                    "(rate limit or quota exceeded) — fell back to template engine."
-                )
-            except Exception as exc:
-                fallback_reason = f"{model_selector} failed ({exc}) — fell back to template engine."
+        try:
+            if provider == "gemini":
+                if not cfg.gemini_api_key:
+                    raise RuntimeError("GEMINI_API_KEY is not configured.")
+                llm_res = await _call_gemini(prompt, cfg, model_override=override_model)
+            elif provider == "anthropic":
+                if not cfg.anthropic_api_key:
+                    raise RuntimeError("ANTHROPIC_API_KEY is not configured.")
+                llm_res = await _call_anthropic(prompt, cfg, model_override=override_model)
+            elif provider == "openai":
+                if not cfg.openai_api_key:
+                    raise RuntimeError("OPENAI_API_KEY is not configured.")
+                llm_res = await _call_openai(prompt, cfg, model_override=override_model)
+            else:
+                llm_res = await _invoke_llm_if_configured(prompt, cfg, model_id=model_selector)
+                if llm_res is None:
+                    raise RuntimeError(f"Unsupported or unconfigured model '{model_selector}'.")
+        except httpx.HTTPStatusError as exc:
+            error_message = (
+                f"Model '{override_model or model_selector}' returned HTTP "
+                f"{exc.response.status_code} ({exc.response.reason_phrase})."
+            )
+        except Exception as exc:
+            error_message = f"Model '{override_model or model_selector}' failed: {exc}"
 
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if llm_res is not None:
             output, resolved_model = llm_res
-            source = "llm"
-        else:
-            output = _build_deterministic_narrative(patient, notes)
-            resolved_model = "clinical-synthesizer-v1"
-            source = "deterministic"
+            return {
+                "requested_model": model_selector,
+                "provider": provider or "llm",
+                "model": resolved_model,
+                "source": "llm",
+                "error": None,
+                "latency_ms": latency_ms,
+                "word_count": len(output.split()),
+                "groundedness_score": _score_groundedness(output, patient),
+                "output": output,
+            }
 
         return {
             "requested_model": model_selector,
-            "provider": provider or ("deterministic" if source == "deterministic" else "auto"),
-            "model": resolved_model,
-            "source": source,
-            "fallback_reason": fallback_reason,
+            "provider": provider or "unknown",
+            "model": override_model or model_selector,
+            "source": "error",
+            "error": error_message or "Model invocation failed.",
             "latency_ms": latency_ms,
-            "word_count": len(output.split()),
-            "groundedness_score": _score_groundedness(output, patient),
-            "output": output,
+            "word_count": 0,
+            "groundedness_score": 0.0,
+            "output": None,
         }
 
     result_a, result_b = await asyncio.gather(_run_one(model_a), _run_one(model_b))

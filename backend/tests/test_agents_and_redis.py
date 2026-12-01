@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 from httpx import AsyncClient
 
 from app.core import redis_client
+from app.core.config import Settings
 
 
 async def _create_patient(client: AsyncClient, **overrides: object) -> str:
@@ -137,13 +138,20 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
 
     with (
         patch(
-            "app.services.summary_service._invoke_llm_if_configured",
+            "app.services.summary_service._call_gemini",
             new=AsyncMock(
-                side_effect=[
-                    ("Gemini summary for Sophia Reyes A+ Essential Hypertension", "gemini-2.5-flash"),
-                    ("Claude summary for Sophia Reyes A+ Essential Hypertension", "claude-sonnet-4-6"),
-                ]
+                return_value=("Gemini summary for Sophia Reyes A+ Essential Hypertension", "gemini-3.5-flash-lite")
             ),
+        ),
+        patch(
+            "app.services.summary_service._call_anthropic",
+            new=AsyncMock(
+                return_value=("Claude summary for Sophia Reyes A+ Essential Hypertension", "claude-sonnet-4-6")
+            ),
+        ),
+        patch(
+            "app.services.summary_service.get_settings",
+            return_value=Settings(gemini_api_key="g", anthropic_api_key="a"),
         ),
     ):
         cmp_res = await client.post(
@@ -151,15 +159,34 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
             json={
                 "patient_id": patient_id,
                 "task_type": "clinical_summary",
-                "model_a": "gemini:gemini-2.5-flash",
+                "model_a": "gemini:gemini-3.5-flash-lite",
                 "model_b": "anthropic:claude-sonnet-4-6",
             },
         )
     assert cmp_res.status_code == 200
     cmp_body = cmp_res.json()
-    assert cmp_body["model_a"]["model"] == "gemini-2.5-flash"
+    assert cmp_body["model_a"]["model"] == "gemini-3.5-flash-lite"
     assert cmp_body["model_b"]["model"] == "claude-sonnet-4-6"
-    assert cmp_body["model_a"]["latency_ms"] >= 0
+    assert cmp_body["model_a"]["error"] is None
+
+    # Failed LLM call in /llm/compare returns explicit error (never deterministic fallback)
+    with patch(
+        "app.services.summary_service.get_settings",
+        return_value=Settings(gemini_api_key="", anthropic_api_key=""),
+    ):
+        err_cmp = await client.post(
+            "/llm/compare",
+            json={
+                "patient_id": patient_id,
+                "task_type": "clinical_summary",
+                "model_a": "gemini:gemini-3.5-flash-lite",
+                "model_b": "anthropic:claude-sonnet-4-6",
+            },
+        )
+    assert err_cmp.status_code == 200
+    assert err_cmp.json()["model_a"]["source"] == "error"
+    assert err_cmp.json()["model_a"]["output"] is None
+    assert "GEMINI_API_KEY" in err_cmp.json()["model_a"]["error"]
 
 
 async def test_agent_task_completes_cleanly_for_active_patient_with_notes(client: AsyncClient) -> None:

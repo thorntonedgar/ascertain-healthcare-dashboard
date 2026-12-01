@@ -272,22 +272,22 @@ export const api = {
       provider: string;
       model: string;
       source: string;
-      fallback_reason?: string | null;
+      error?: string | null;
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
-      output: string;
+      output: string | null;
     };
     model_b: {
       requested_model: string;
       provider: string;
       model: string;
       source: string;
-      fallback_reason?: string | null;
+      error?: string | null;
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
-      output: string;
+      output: string | null;
     };
   }> {
     return request('/llm/compare', {

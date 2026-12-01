@@ -13,6 +13,7 @@ export default function ModelComparePage() {
     sort_dir: 'asc',
   });
   const { data: models } = useLlmModels();
+  const llmModels = (models ?? []).filter((m) => m.provider !== 'deterministic');
   const compareMutation = useCompareModels();
 
   const patients = patientsData?.items ?? [];
@@ -117,7 +118,7 @@ export default function ModelComparePage() {
               onChange={(e) => setModelA(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
             >
-              {(models ?? []).map((m) => (
+              {llmModels.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.available}>
                   {m.label}
                   {!m.available ? ' (key unset)' : ''}
@@ -139,7 +140,7 @@ export default function ModelComparePage() {
               onChange={(e) => setModelB(e.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
             >
-              {(models ?? []).map((m) => (
+              {llmModels.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.available}>
                   {m.label}
                   {!m.available ? ' (key unset)' : ''}
@@ -280,18 +281,19 @@ export default function ModelComparePage() {
                   </div>
                 </div>
 
-                {data.fallback_reason && (
+                {data.error ? (
                   <div
                     role="alert"
-                    className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"
+                    className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
                   >
-                    {data.fallback_reason}
+                    <div className="font-semibold">Model request failed</div>
+                    <p className="mt-1 text-xs">{data.error}</p>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-primary)]">
+                    {data.output}
                   </div>
                 )}
-
-                <div className="mt-4 flex-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-primary)]">
-                  {data.output}
-                </div>
               </section>
             ))}
           </div>
