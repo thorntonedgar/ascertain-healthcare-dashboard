@@ -13,8 +13,19 @@ logger = logging.getLogger("ascertain.redis")
 _redis_pool: aioredis.Redis | None = None
 
 
+class RedisDisabledError(RuntimeError):
+    """Raised when code asks for Redis but REDIS_URL is empty."""
+
+
+def redis_enabled() -> bool:
+    """True when a Redis URL is configured."""
+    return bool(get_settings().redis_url.strip())
+
+
 def get_redis_client() -> aioredis.Redis:
-    """Return shared async Redis client."""
+    """Return shared async Redis client (raises RedisDisabledError if Redis is off)."""
+    if not redis_enabled():
+        raise RedisDisabledError("Redis is disabled (REDIS_URL is empty)")
     global _redis_pool
     if _redis_pool is None:
         settings = get_settings()
@@ -30,6 +41,8 @@ def get_redis_client() -> aioredis.Redis:
 
 async def check_redis_health() -> tuple[bool, int]:
     """Ping Redis and return (is_healthy, queue_depth)."""
+    if not redis_enabled():
+        return False, 0
     try:
         client = get_redis_client()
         await client.ping()
@@ -42,6 +55,8 @@ async def check_redis_health() -> tuple[bool, int]:
 
 async def cache_get_json(key: str) -> dict[str, Any] | None:
     """Fetch a JSON document from Redis cache; return None on miss or error."""
+    if not redis_enabled():
+        return None
     try:
         raw = await get_redis_client().get(key)
         if raw is None:
@@ -54,6 +69,8 @@ async def cache_get_json(key: str) -> dict[str, Any] | None:
 
 async def cache_set_json(key: str, value: dict[str, Any], ttl_seconds: int) -> None:
     """Store a JSON document in Redis cache with TTL."""
+    if not redis_enabled():
+        return
     try:
         await get_redis_client().set(key, json.dumps(value, default=str), ex=ttl_seconds)
     except Exception as exc:
@@ -62,6 +79,8 @@ async def cache_set_json(key: str, value: dict[str, Any], ttl_seconds: int) -> N
 
 async def cache_delete(key: str) -> None:
     """Invalidate a cached key (or pattern if wildcard '*' is present)."""
+    if not redis_enabled():
+        return
     try:
         client = get_redis_client()
         if "*" in key:
@@ -76,6 +95,8 @@ async def cache_delete(key: str) -> None:
 
 async def enqueue_agent_job(task_id: str) -> bool:
     """Push an agent task ID onto the Redis FIFO work queue."""
+    if not redis_enabled():
+        return False
     try:
         settings = get_settings()
         await get_redis_client().rpush(settings.redis_queue_key, task_id)
@@ -97,6 +118,8 @@ async def dequeue_agent_job(timeout_seconds: int = 5) -> str | None:
 
 async def publish_agent_event(event: dict[str, Any]) -> None:
     """Publish a real-time agent lifecycle event to Redis Pub/Sub for SSE clients."""
+    if not redis_enabled():
+        return
     try:
         settings = get_settings()
         await get_redis_client().publish(

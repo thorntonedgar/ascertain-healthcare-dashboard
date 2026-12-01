@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import check_db_health, get_db
 from app.core.exceptions import AppError, NotFoundError
-from app.core.redis_client import check_redis_health, get_redis_client
+from app.core.redis_client import check_redis_health, get_redis_client, redis_enabled
 from app.models.agent_task import AgentTask
 from app.models.patient import Patient, PatientNote
 from app.schemas.agent_task import (
@@ -66,6 +66,11 @@ async def stream_agent_events(request: Request) -> StreamingResponse:
     settings = get_settings()
 
     async def event_generator() -> AsyncGenerator[str]:
+        if not redis_enabled():
+            # No Pub/Sub without Redis. Say so once; the page then stops reconnecting,
+            # so an open tab doesn't keep a Cloud Run instance busy.
+            yield 'event: degraded\ndata: {"status": "redis_disabled"}\n\n'
+            return
         yield 'event: connected\ndata: {"status": "subscribed"}\n\n'
         pubsub = None
         try:
@@ -264,7 +269,7 @@ async def get_system_telemetry(
     return SystemTelemetryResponse(
         api_status="ok",
         database_status="connected" if db_ok else "unreachable",
-        redis_status="connected" if redis_ok else "unavailable",
+        redis_status="connected" if redis_ok else ("unavailable" if redis_enabled() else "disabled"),
         redis_queue_depth=queue_depth,
         llm_provider=active_provider,
         llm_model=active_model,

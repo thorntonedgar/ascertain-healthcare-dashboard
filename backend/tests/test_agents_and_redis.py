@@ -457,3 +457,40 @@ def test_contrast_mode_drives_imaging_codes_and_allergies() -> None:
     ]
     prompt = _build_agent_prompt(task, bare, dated_notes, [], [], [])
     assert "Mapped ICD-10: none mapped" in prompt and "never suggest or invent" in prompt
+
+
+async def test_redis_disabled_skips_network_and_runs_jobs_inline(client: AsyncClient) -> None:
+    """REDIS_URL="" (the Cloud Run setup): no connection attempts, jobs run inline."""
+    from app.core import config
+
+    settings = config.get_settings()
+    original = settings.redis_url
+    settings.redis_url = ""
+    try:
+        assert redis_client.redis_enabled() is False
+        assert await redis_client.check_redis_health() == (False, 0)
+        assert await redis_client.cache_get_json("k") is None
+        assert await redis_client.enqueue_agent_job("t") is False
+
+        patient_id = await _create_patient(client, status="active", allergies=[])
+        await client.post(f"/patients/{patient_id}/notes", json={"content": "Seen today."})
+        with patch("app.services.agent_service._invoke_llm_if_configured", new=AsyncMock(return_value=None)):
+            task = (
+                await client.post(
+                    "/agents/tasks",
+                    json={
+                        "patient_id": patient_id,
+                        "workflow_type": "eligibility",
+                        "payer_name": "Aetna",
+                        "procedure_or_service": "Eligibility check",
+                    },
+                )
+            ).json()
+        assert task["status"] in {"completed", "escalated"}
+
+        stream = await client.get("/agents/tasks/stream")
+        assert "redis_disabled" in stream.text
+        telemetry = (await client.get("/system/telemetry")).json()
+        assert telemetry["redis_status"] == "disabled"
+    finally:
+        settings.redis_url = original

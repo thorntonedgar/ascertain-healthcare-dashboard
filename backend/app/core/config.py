@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     database_url: str = "postgresql+asyncpg://ascertain:ascertain_dev_password@localhost:5432/ascertain_health"
+    # Empty string turns Redis off: summaries aren't cached, agent jobs run inline in
+    # the request, and the live-updates stream tells the browser to stop listening.
+    # The low-cost Cloud Run deploy runs this way.
     redis_url: str = "redis://localhost:6379/0"
     redis_queue_key: str = "ascertain:agent_queue"
     redis_events_channel: str = "ascertain:agent_events"

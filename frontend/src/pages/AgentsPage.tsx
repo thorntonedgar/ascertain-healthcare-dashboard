@@ -187,6 +187,13 @@ export default function AgentsPage() {
         // Ignore malformed SSE frame
       }
     });
+    // The server sends "degraded" when it has no Redis Pub/Sub. Stop listening rather
+    // than let EventSource reconnect every few seconds; jobs still finish and the list
+    // refreshes when a dispatch returns.
+    source.addEventListener('degraded', () => {
+      setSseConnected(false);
+      source.close();
+    });
     source.onerror = () => setSseConnected(false);
     return () => source.close();
   }, [queryClient]);
