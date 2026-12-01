@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLlmModels, usePatientSummary } from '../hooks/usePatients';
 import { formatDateTime } from '../lib/format';
 import { ErrorBanner } from './ErrorBanner';
+import { ExtraBadge } from './Extra';
 
 interface PatientSummaryPanelProps {
   patientId: string;
@@ -63,6 +64,7 @@ export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ExtraBadge />
           <select
             aria-label="Select LLM model"
             value={selectedModel}

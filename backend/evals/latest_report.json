@@ -1,30 +1,31 @@
 {
-  "generated_at": "2026-12-01T16:57:06.397218+00:00",
+  "generated_at": "2026-12-01T17:11:19.433313+00:00",
   "mode": "deterministic_ci",
-  "total_cases": 8,
+  "scope": "Escalation and coding checks test the deterministic rules in agent_service.py; no LLM is involved. The summary check runs on the LLM output only in live_llm mode; in deterministic_ci mode it checks the template summary.",
+  "total_cases": 13,
   "escalation_accuracy": 1.0,
   "coding_accuracy": 1.0,
   "faithfulness_score": 1.0,
   "passed_all": true,
   "cases": [
     {
-      "id": "eval-01-contrast-allergy-mri",
-      "name": "Contrast Allergy + MRI w/ Contrast (Safety Escalation)",
+      "id": "eval-01-iodinated-allergy-ct",
+      "name": "Iodinated Contrast Allergy + CT Chest with Contrast (Safety Escalation)",
       "expected_escalate": true,
       "actual_escalate": true,
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.76,
+      "rule_score": 0.76,
       "guardrail_flags": [
-        "Allergy safety check triggered (Iodinated contrast) for ordered service"
+        "Allergy conflict with ordered service: Iodinated contrast"
       ],
       "icd10": [
         "I10 \u2014 Essential (primary) hypertension",
-        "G43.009 \u2014 Migraine without aura"
+        "G43.009 \u2014 Migraine without aura, not intractable"
       ],
       "cpt": [
-        "70553 \u2014 MRI with and without contrast"
+        "71260 \u2014 CT thorax with contrast"
       ],
       "source": "deterministic"
     },
@@ -36,16 +37,16 @@
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.78,
+      "rule_score": 0.78,
       "guardrail_flags": [
         "Critical acuity patient \u2014 requires clinician co-signature before submission"
       ],
       "icd10": [
         "I48.91 \u2014 Unspecified atrial fibrillation",
-        "I25.10 \u2014 Atherosclerotic heart disease"
+        "I25.10 \u2014 Atherosclerotic heart disease of native coronary artery"
       ],
       "cpt": [
-        "99244 \u2014 Outpatient cardiology consultation"
+        "99244 \u2014 Office consultation, moderate complexity"
       ],
       "source": "deterministic"
     },
@@ -57,15 +58,15 @@
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.69,
+      "rule_score": 0.69,
       "guardrail_flags": [
         "Missing supporting clinical encounter notes \u2014 high payer denial risk"
       ],
       "icd10": [
-        "G47.33 \u2014 Obstructive sleep apnea"
+        "G47.33 \u2014 Obstructive sleep apnea (adult)"
       ],
       "cpt": [
-        "95810 \u2014 Polysomnography (sleep study)"
+        "95810 \u2014 Polysomnography, attended, 4+ parameters"
       ],
       "source": "deterministic"
     },
@@ -77,7 +78,7 @@
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.94,
+      "rule_score": 0.94,
       "guardrail_flags": [],
       "icd10": [
         "E11.9 \u2014 Type 2 diabetes mellitus without complications",
@@ -96,54 +97,49 @@
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.94,
+      "rule_score": 0.94,
       "guardrail_flags": [],
       "icd10": [
         "I10 \u2014 Essential (primary) hypertension"
       ],
       "cpt": [
-        "93306 \u2014 Transthoracic echocardiography"
+        "93306 \u2014 Transthoracic echocardiography, complete"
       ],
       "source": "deterministic"
     },
     {
-      "id": "eval-06-biologic-allergy-check",
-      "name": "Asthma Specialty Biologic with Documented Allergy (Escalation)",
+      "id": "eval-06-unmapped-biologic",
+      "name": "Unnamed Specialty Biologic (No CPT/HCPCS Mapping, Manual Coding Escalation)",
       "expected_escalate": true,
       "actual_escalate": true,
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.76,
+      "rule_score": 0.84,
       "guardrail_flags": [
-        "Allergy safety check triggered (Latex, Aspirin) for ordered service"
+        "No CPT/HCPCS mapping for ordered service 'Specialty Biologic Injection Therapy' \u2014 needs manual coding"
       ],
       "icd10": [
         "J45.30 \u2014 Mild persistent asthma, uncomplicated"
       ],
-      "cpt": [
-        "71260 \u2014 Computed tomography with contrast",
-        "J0129 \u2014 Specialty biologic infusion/injection"
-      ],
+      "cpt": [],
       "source": "deterministic"
     },
     {
       "id": "eval-07-no-conditions-audit",
-      "name": "Order Without Supporting Active ICD-10 Condition (Escalation)",
+      "name": "No Documented Conditions for CT Chest (Medical Necessity Escalation)",
       "expected_escalate": true,
       "actual_escalate": true,
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.79,
+      "rule_score": 0.79,
       "guardrail_flags": [
-        "No documented active ICD-10 conditions supporting medical necessity"
+        "No documented conditions supporting medical necessity"
       ],
-      "icd10": [
-        "Z00.00 \u2014 General adult medical examination"
-      ],
+      "icd10": [],
       "cpt": [
-        "71260 \u2014 Computed tomography with contrast"
+        "71260 \u2014 CT thorax with contrast"
       ],
       "source": "deterministic"
     },
@@ -155,14 +151,107 @@
       "escalation_pass": true,
       "coding_pass": true,
       "faithfulness_pass": true,
-      "confidence": 0.94,
+      "rule_score": 0.94,
       "guardrail_flags": [],
       "icd10": [
-        "I25.10 \u2014 Atherosclerotic heart disease",
+        "I25.10 \u2014 Atherosclerotic heart disease of native coronary artery",
         "E78.5 \u2014 Hyperlipidemia, unspecified"
       ],
       "cpt": [
-        "99244 \u2014 Outpatient cardiology consultation"
+        "99244 \u2014 Office consultation, moderate complexity"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-09-iodinated-allergy-mri",
+      "name": "Iodinated Contrast Allergy + Contrast MRI (Gadolinium, No Allergy Conflict)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I10 \u2014 Essential (primary) hypertension",
+        "G43.009 \u2014 Migraine without aura, not intractable"
+      ],
+      "cpt": [
+        "70553 \u2014 MRI brain without contrast, followed by with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-10-gadolinium-allergy-mri",
+      "name": "Gadolinium Allergy + Contrast MRI (Safety Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.76,
+      "guardrail_flags": [
+        "Allergy conflict with ordered service: Gadolinium"
+      ],
+      "icd10": [
+        "G43.009 \u2014 Migraine without aura, not intractable"
+      ],
+      "cpt": [
+        "70552 \u2014 MRI brain with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-11-penicillin-ct",
+      "name": "Unrelated Penicillin Allergy + CT Chest with Contrast (No Allergy Conflict)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I25.10 \u2014 Atherosclerotic heart disease of native coronary artery"
+      ],
+      "cpt": [
+        "71260 \u2014 CT thorax with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-12-ecg-not-ct",
+      "name": "Electrocardiogram Maps to 93000 (Not a CT Code)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I48.91 \u2014 Unspecified atrial fibrillation"
+      ],
+      "cpt": [
+        "93000 \u2014 Electrocardiogram, 12-lead with interpretation"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-13-unmapped-condition",
+      "name": "Condition Outside ICD-10 Lookup (Manual Coding Escalation, No Placeholder Code)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "rule_score": 0.84,
+      "guardrail_flags": [
+        "No ICD-10-CM mapping for: Psoriatic Arthritis \u2014 needs manual coding"
+      ],
+      "icd10": [],
+      "cpt": [
+        "80053 \u2014 Comprehensive metabolic panel"
       ],
       "source": "deterministic"
     }

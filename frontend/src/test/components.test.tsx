@@ -366,7 +366,7 @@ describe('Ascertain Health UI workflows', () => {
           escalation_pass: true,
           coding_pass: true,
           faithfulness_pass: true,
-          confidence: 0.76,
+          rule_score: 0.76,
         },
       ],
     });

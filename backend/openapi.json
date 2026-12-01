@@ -139,7 +139,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "$ref": "#/components/schemas/PatientStatus"
                 },
                 {
                   "type": "null"
@@ -157,7 +157,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "$ref": "#/components/schemas/BloodType"
                 },
                 {
                   "type": "null"
@@ -1445,14 +1445,14 @@
           },
           "task_type": {
             "type": "string",
-            "pattern": "^(clinical_summary|prior_auth)$",
+            "pattern": "^(clinical_summary|prior_auth|safety_audit)$",
             "title": "Task Type",
             "default": "clinical_summary"
           },
           "model_a": {
             "type": "string",
             "title": "Model A",
-            "default": "gemini:gemini-2.5-flash"
+            "default": "gemini:gemini-3.5-flash-lite"
           },
           "model_b": {
             "type": "string",
@@ -2132,15 +2132,8 @@
             "title": "Last Visit"
           },
           "version": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 1.0,
             "title": "Version"
           }
         },
@@ -2151,10 +2144,11 @@
           "date_of_birth",
           "email",
           "phone",
-          "address"
+          "address",
+          "version"
         ],
         "title": "PatientUpdate",
-        "description": "Payload to update an existing patient with optional optimistic lock version."
+        "description": "Payload to update an existing patient.\n\n`version` is required: the update only applies if it matches the stored\nversion, so a client cannot overwrite an edit it has not seen."
       },
       "StatusCount": {
         "properties": {

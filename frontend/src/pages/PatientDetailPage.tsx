@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ExtraBadge } from '../components/Extra';
 import { PatientNotesPanel } from '../components/PatientNotesPanel';
 import { PatientSummaryPanel } from '../components/PatientSummaryPanel';
 import { StatusBadge } from '../components/StatusBadge';
@@ -125,6 +126,7 @@ export default function PatientDetailPage() {
             >
               <Bot className="h-3.5 w-3.5" />
               Prior Auth Agent
+              <ExtraBadge className="ml-0.5" />
             </Link>
 
             <button
@@ -134,6 +136,7 @@ export default function PatientDetailPage() {
             >
               <Download className="h-3.5 w-3.5" />
               FHIR R4
+              <ExtraBadge className="ml-0.5" />
             </button>
 
             <Link

@@ -22,6 +22,11 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
 
     await expect(page.getByRole('heading', { name: 'Patient Roster' })).toBeVisible();
     await expect(page.getByTestId('virtualized-patient-list')).toBeVisible();
+    // Virtual mode loads 100 rows first, then the next page when you scroll near the end.
+    await expect(page.getByText(/Showing 100 of 12\d patients/i)).toBeVisible();
+    await page.getByTestId('virtualized-patient-list').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
     await expect(page.getByText(/Showing 12\d of 12\d patients/i)).toBeVisible();
 
     // Non-blocking search
@@ -113,7 +118,7 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     // Click Redis node on interactive SVG diagram
     await page.getByText('Redis 7 Cache & Queue').first().click();
     await expect(page.getByText('Caching & Messaging Tier')).toBeVisible();
-    await expect(page.getByText('Clinical LLM & Guardrails Evaluation Scorecard')).toBeVisible();
+    await expect(page.getByText('Agent Rule Regression Cases')).toBeVisible();
 
     // 2. Parse a sample referral fax and dispatch an AI Prior Auth job through Redis -> Worker -> Gemini
     await page.goto('/agents');

@@ -1,5 +1,6 @@
 import { BookOpen, CheckCircle2, GitCommitHorizontal, ShieldAlert, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ExtraBanner } from '../components/Extra';
 
 interface PromptEntry {
   step: number;
@@ -150,9 +151,47 @@ const PROMPT_LOG: PromptEntry[] = [
     ],
     commit: '18edd3c',
   },
+  {
+    step: 13,
+    title: 'Review Pass: Fix Real Bugs, Label Extras, Correct the Docs',
+    prompt:
+      'Review this work against the brief and the job description. Then fix all of the bugs, fix the README and similar issues, and keep the extras but make it obvious in the UI and the README that they are extras.',
+    outcome:
+      'A review found that the concurrent-edit lock checked the version in Python before writing, so two edits holding the same version could both succeed. It also found CPT keywords matching inside words, an allergy check that ignored which allergy it was, placeholder ICD-10 codes, and evals that only tested the rules they were written for. All five are fixed with tests. Extras now sit under their own sidebar heading with an Extra badge and a banner, and the README separates the brief from the extras.',
+    artifacts: [
+      'UPDATE ... WHERE version = :v',
+      'Whole-word CPT rules',
+      'Agent-specific contrast allergies',
+      'Extra badges + README split',
+    ],
+  },
 ];
 
 const CAUGHT_BUGS = [
+  {
+    title: 'Optimistic Lock Checked in Python, Not in the UPDATE',
+    detector: 'Manual code review',
+    detail:
+      'update_patient compared the client version to the loaded row, then wrote without a version condition, so two edits holding version 1 could both succeed. The TLA+ model assumed an atomic check the code did not have. The version check now sits in the UPDATE WHERE clause, version is required, and a test commits a write behind the session to prove the stale edit gets 409.',
+  },
+  {
+    title: 'CPT Keywords Matched Inside Words',
+    detector: 'Manual code review',
+    detail:
+      'The keyword "ct" matched "Electrocardiogram", "cholecystectomy" and "injection", coding them as a contrast CT. Rules now use whole-word patterns, and any service the table cannot place is left uncoded and escalated instead of guessed.',
+  },
+  {
+    title: 'Allergy Check Ignored the Allergy',
+    detector: 'Manual code review',
+    detail:
+      'Any allergy plus the word "contrast" escalated the order, so penicillin blocked a contrast CT while an iodinated-contrast allergy blocked a gadolinium MRI. The check now matches iodinated allergies to CT, gadolinium allergies to MRI, and treats an unnamed "contrast" allergy as a conflict for both.',
+  },
+  {
+    title: 'Placeholder Codes and Circular Evals',
+    detector: 'Manual code review',
+    detail:
+      'Unmapped conditions were coded R69 ("illness, unspecified") and empty tasks fell back to Z00.00/99214 in the 278. Those placeholders are gone, and the 278 endpoint now refuses an uncoded task. The eval cases, which only tested rules written for them, are relabelled as rule regression cases and grew from 8 to 13.',
+  },
   {
     title: 'Naive Substring Groundedness Penalizing Valid Clinical Abbreviations',
     detector: 'Live Side-by-Side Model Arena Review',
@@ -182,6 +221,9 @@ const CAUGHT_BUGS = [
 export default function HowIBuiltThisPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
+      <ExtraBanner>
+        The prompts I gave the AI coding agent, what came out, and the defects I caught in review.
+      </ExtraBanner>
       {/* Header */}
       <header className="space-y-3">
         <div className="flex items-center gap-2.5">

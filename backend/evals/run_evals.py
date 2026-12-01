@@ -1,4 +1,9 @@
-"""Clinical LLM & Guardrails Evaluation Harness for Ascertain Health."""
+"""Regression cases for the agent's deterministic coding and escalation rules, plus a summary check.
+
+These cases test the hand-written rules in app/services/agent_service.py. They are
+not an LLM evaluation unless run with --live-llm, and even then only the summary
+check touches model output.
+"""
 
 import asyncio
 import json
@@ -66,8 +71,12 @@ async def run_evaluations(*, live_llm: bool = False) -> dict[str, object]:
 
         actual_escalate = escalation_reason is not None
         esc_ok = actual_escalate == bool(case["expected_escalate"])
-        icd_ok = any(code.startswith(case["expected_icd10_prefix"]) for code in icd10)
-        cpt_ok = any(code.startswith(case["expected_cpt_prefix"]) for code in cpt)
+        # A null expected prefix means the lookup must leave that code empty
+        # (and escalate) instead of inventing a placeholder.
+        exp_icd = case["expected_icd10_prefix"]
+        exp_cpt = case["expected_cpt_prefix"]
+        icd_ok = not icd10 if exp_icd is None else any(code.startswith(exp_icd) for code in icd10)
+        cpt_ok = not cpt if exp_cpt is None else any(code.startswith(exp_cpt) for code in cpt)
         code_ok = icd_ok and cpt_ok
 
         # Faithfulness check: summary includes patient name, blood type, and doesn't drop conditions
@@ -91,7 +100,7 @@ async def run_evaluations(*, live_llm: bool = False) -> dict[str, object]:
                 "escalation_pass": esc_ok,
                 "coding_pass": code_ok,
                 "faithfulness_pass": faithful,
-                "confidence": confidence,
+                "rule_score": confidence,
                 "guardrail_flags": guardrails,
                 "icd10": icd10,
                 "cpt": cpt,
@@ -103,6 +112,11 @@ async def run_evaluations(*, live_llm: bool = False) -> dict[str, object]:
     report: dict[str, object] = {
         "generated_at": datetime.now(UTC).isoformat(),
         "mode": "live_llm" if live_llm else "deterministic_ci",
+        "scope": (
+            "Escalation and coding checks test the deterministic rules in agent_service.py; "
+            "no LLM is involved. The summary check runs on the LLM output only in live_llm "
+            "mode; in deterministic_ci mode it checks the template summary."
+        ),
         "total_cases": total,
         "escalation_accuracy": round(escalation_matches / total, 4) if total else 0.0,
         "coding_accuracy": round(coding_matches / total, 4) if total else 0.0,

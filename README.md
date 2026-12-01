@@ -1,169 +1,131 @@
-# Ascertain Health — Clinical Patient Management Dashboard
+# Ascertain Health: Patient Dashboard
 
-A production-ready full-stack healthcare patient management dashboard built with **React 19 (TypeScript)**, **FastAPI**, **PostgreSQL 18**, **Redis 7**, **Alembic**, **everystate (TLA+ formal verification)**, **Docker**, and **GCP Cloud Run** infrastructure.
+A patient management dashboard for a medical practice. React 19 + TypeScript on the front, FastAPI + PostgreSQL on the back, all started by one `docker compose up`.
 
----
+The repo has two layers:
 
-## Highlights
+1. **The take-home brief.** Parts 1 to 5 plus a few stretch goals. This is the part to grade.
+2. **Extras.** Work beyond the brief, aimed at the Forward Deployed Engineer role: a prior-auth agent, X12 output, FHIR export, a model comparison page and more. The UI marks every extra with an amber **Extra** badge, groups the extra pages under their own sidebar heading, and puts a banner on each one. You can ignore all of it and the brief still stands on its own.
 
-- **Core Clinical Workflows**: Full patient CRUD, clinical notes timeline, synthesized patient summaries (live **Gemini 2.5 Flash** LLM with Redis TTL caching & automatic deterministic fallback + SOAP note structuring assistant), dashboard overview with acuity & blood group charts, **HL7 FHIR R4 Bundle export**, and 404 handling.
-- **Redis Cache + Async AI Clinical Operations Agent Queue (`/agents`)**: Dedicated Redis-backed FIFO worker (`worker` service in Docker Compose) automating **Prior Authorization (X12 278)**, **Specialist Referrals**, **Eligibility Checks (X12 270/271)**, and **Chart Audits** with ICD-10/CPT code mapping, deterministic clinical safety guardrails, and human-in-the-loop escalation approval.
-- **Interactive System Design Diagram (`/architecture`)**: Built-in clickable SVG architecture topology with live PostgreSQL, Redis, queue depth, and Gemini LLM telemetry.
-- **Performance at Scale**: Seeds **120 realistic patients** with clinical notes on startup; renders 100+ patients smoothly via `@tanstack/react-virtual` (plus paginated mode), route-level `React.lazy` code splitting, memoized rows, and debounced/deferred non-blocking search.
-- **Reliability & Concurrency**: Optimistic locking (`version`) on patient updates prevents lost concurrent clinician edits (returns `409 Conflict`), RFC-style structured JSON errors, structured JSON request logging middleware with `X-Request-ID` & latency headers, and Alembic PostgreSQL migrations.
-- **Formal Verification (`everystate`)**: TLA+ specification ([formal/PatientWorkflow.tla](formal/PatientWorkflow.tla)) exhaustively model-checked with `everystate` (Rust TLA+ checker) — **3.7M+ states generated, 290k+ distinct states, 0 invariant violations** proving referential integrity (`NoOrphanedNotes`), optimistic lock safety (`PositiveVersions`), and summary consistency (`SummaryConsistency`).
-- **Quality & Testing**:
-  - Backend: `ruff` + `mypy --strict` + `pytest` (**97%+ branch & line coverage**)
-  - Frontend: `tsc --noEmit` + `eslint` + `vitest` (**91%+ line coverage**)
-  - E2E: Playwright browser journeys against the live Dockerized stack
-  - CI/CD: GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) + Google Cloud Build ([deploy/gcp/cloudbuild.yaml](deploy/gcp/cloudbuild.yaml))
-- **GCP Deployment Ready**: Multi-stage Cloud Run containers, Terraform IaC ([deploy/gcp/terraform/](deploy/gcp/terraform/)), and a one-command deployment script ([deploy/gcp/deploy.sh](deploy/gcp/deploy.sh)).
+## Quick start
 
----
-
-## Architecture
-
-```text
-┌────────────────────────────────────────────────────────────────────┐
-│  React 19 + TypeScript + Vite + Tailwind CSS v4 (Nginx / Port 3000)│
-│  TanStack Query · TanStack Virtual · React Hook Form + Zod · Charts│
-└───────────────────────────────┬────────────────────────────────────┘
-                                │ /api/* (reverse proxy)
-                                ▼
-┌────────────────────────────────────────────────────────────────────┐
-│  FastAPI + SQLAlchemy 2.0 Async + Pydantic v2 (Port 8000)          │
-│  Request Logging · Optimistic Locking · LLM Summary / SOAP Assist  │
-└───────────────────────────────┬────────────────────────────────────┘
-                                │ asyncpg + Alembic Migrations
-                                ▼
-┌────────────────────────────────────────────────────────────────────┐
-│  PostgreSQL 18 (Port 5432) — 120 seeded patients + clinical notes  │
-└────────────────────────────────────────────────────────────────────┘
+```bash
+cp .env.example .env        # optional; defaults work without it
+docker compose up --build
 ```
 
----
+- Dashboard: http://localhost:3000
+- API docs: http://localhost:8000/docs
+- Health check: http://localhost:8000/health returns `{"status": "ok"}`
 
-## Quick Start (Docker Compose)
+The backend runs Alembic migrations, then seeds 120 patients with notes if the database is empty. No API key is needed: without one, summaries come from a template. Add `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to `.env` to use an LLM.
 
-1. Copy the environment template (optional — sensible defaults work out of the box):
-   ```bash
-   cp .env.example .env
-   ```
-   *(Optionally set `GEMINI_API_KEY` or `OPENAI_API_KEY` in `.env` to enable live LLM clinical summaries; without a key, the built-in deterministic clinical synthesizer runs automatically.)*
-
-2. Launch PostgreSQL, FastAPI, and the React dashboard:
-   ```bash
-   docker compose up --build
-   ```
-
-3. Open the application:
-   - **Dashboard UI**: http://localhost:3000
-   - **FastAPI OpenAPI Docs**: http://localhost:8000/docs
-   - **Health Check**: http://localhost:8000/health (`{"status": "ok"}`)
-
-### Hot-Reloading Development in Docker
+Hot reload for both apps:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
-- Frontend Vite HMR: http://localhost:5173
-- Backend auto-reload: http://localhost:8000
 
----
+Frontend on http://localhost:5173, backend on http://localhost:8000.
 
-## Local Development (Without Docker)
+## The brief
 
-### Backend
-```bash
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000
-```
+### What maps to what
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
+| Brief | Where |
+|---|---|
+| Vite + React + TS, UI, state, routing, styling | Vite 8, Tailwind CSS v4, TanStack Query for server state, React Router 7 |
+| Lint, format, TS config | Biome (lint + format), `tsc --strict` |
+| `GET /health` | [backend/app/api/health.py](backend/app/api/health.py) |
+| Schema others can recreate | Alembic migrations in [backend/alembic/versions/](backend/alembic/versions/) |
+| Seed 15–20 patients on startup | 120 patients, [backend/app/services/seed.py](backend/app/services/seed.py) |
+| Patient CRUD with pagination | [backend/app/api/patients.py](backend/app/api/patients.py) |
+| Header, sidebar, main area, responsive | [frontend/src/components/AppLayout.tsx](frontend/src/components/AppLayout.tsx) |
+| PatientList: search, filter, sort, pagination | [frontend/src/components/PatientList.tsx](frontend/src/components/PatientList.tsx) |
+| Routes `/`, `/patients`, `/patients/:id`, 404 | [frontend/src/App.tsx](frontend/src/App.tsx) |
+| Notes endpoints + summary endpoint | [backend/app/api/notes.py](backend/app/api/notes.py), [summary_service.py](backend/app/services/summary_service.py) |
+| Notes and summary in the detail view | `PatientNotesPanel`, `PatientSummaryPanel` |
+| Patient form, client + server validation | React Hook Form + Zod; server 422 errors map back onto fields |
+| Dockerfiles, compose, `.env.example` | [backend/Dockerfile](backend/Dockerfile), [frontend/Dockerfile](frontend/Dockerfile), [docker-compose.yml](docker-compose.yml) |
 
----
+### Stretch goals done
 
-## Testing, Linting & Formal Verification
+- **Performance:** a virtualized list (TanStack Virtual) that loads 100 rows at a time as you scroll, with a paginated mode beside it; route-level code splitting; memoized rows.
+- **Backend:** sort and filter query parameters, request logging middleware (JSON lines with `X-Request-ID` and latency), Alembic.
+- **UI:** dark/light theme, filters for status and blood type, dashboard charts.
+- **Testing:** pytest API tests, Vitest component tests, Playwright journeys.
+- **DX:** GitHub Actions CI, hot reload in Docker.
 
-Run the entire verification suite with `make test`, or individually:
+The brief asked for one or two of these. I did more, and the extras go further still. I've kept them separate so the core is easy to judge alone.
 
-```bash
-# Backend: lint, strict mypy, pytest with coverage
-cd backend && uv run ruff check app tests && uv run mypy app tests && uv run pytest
+### Design choices worth knowing
 
-# Frontend: typecheck, eslint, vitest with coverage, production build
-cd frontend && npm run typecheck && npm run lint && npm run test:coverage && npm run build
+- **Search doesn't block typing.** Input is debounced (200 ms) and passed through `useDeferredValue`; TanStack Query keeps the previous results on screen while the next page loads.
+- **Concurrent edits.** Every patient has a `version`. `PUT` must send it, and the check happens inside the SQL statement (`UPDATE ... WHERE id = :id AND version = :v`). If someone else saved first, no row matches and the API returns `409`, so neither edit is lost.
+- **Errors.** Every error has the same shape: `{"error": {"code", "message", "details", "request_id"}}`. Validation errors return 422 with one entry per field, and the form shows each one under its input. Unknown filter values return 422 rather than an empty list.
+- **Summaries.** `GET /patients/{id}/summary` builds identifiers, conditions, allergies, risk flags and a narrative from the notes. It uses an LLM if a key is set and falls back to a template if not, or if the call fails. Redis caches results, and any patient or note change clears the cache.
+- **Dashboard counts** are computed in SQL with `GROUP BY`, and list pages count notes in one grouped query rather than loading every note.
 
-# Formal Verification: exhaustive TLA+ model checking via everystate
-./formal/verify.sh
+### API (brief)
 
-# End-to-End (against running Docker Compose stack on http://localhost:3000)
-cd e2e && npm install && npx playwright install chromium && npx playwright test
-```
-
----
-
-## API Reference
-
-| Method | Endpoint | Description |
+| Method | Path | Notes |
 |---|---|---|
-| `GET` | `/health` | Liveness check (`{"status": "ok"}`) |
-| `GET` | `/health/ready` | Readiness check verifying PostgreSQL connectivity |
-| `GET` | `/patients` | Paginated list with `q`, `status`, `blood_type`, `sort_by`, `sort_dir` |
-| `GET` | `/patients/stats` | Aggregated clinical telemetry & priority attention queue |
-| `GET` | `/patients/{id}` | Retrieve single patient |
-| `POST` | `/patients` | Create patient |
-| `PUT` | `/patients/{id}` | Update patient (supports optimistic concurrency `version`) |
-| `DELETE` | `/patients/{id}` | Delete patient (cascades to notes) |
-| `GET` | `/patients/{id}/notes` | List patient clinical notes |
-| `POST` | `/patients/{id}/notes` | Add clinical note (`timestamp`, `content`, `category`, `author`) |
-| `DELETE` | `/patients/{id}/notes/{note_id}` | Delete clinical note |
-| `GET` | `/patients/{id}/summary` | Synthesize clinical summary (LLM or deterministic fallback) |
-| `POST` | `/patients/{id}/notes/assist` | Format rough note draft into SOAP structure |
+| GET | `/health`, `/health/ready` | `ready` also checks the database |
+| GET | `/patients` | `page`, `page_size` (≤500), `q`, `status`, `blood_type`, `sort_by`, `sort_dir` |
+| GET | `/patients/stats` | Dashboard counts and attention queue |
+| GET / PUT / DELETE | `/patients/{id}` | `PUT` requires `version`; stale version → 409 |
+| POST | `/patients` | 201; duplicate MRN → 409 |
+| GET / POST | `/patients/{id}/notes` | Note takes `timestamp`, `content`, optional `category`, `author` |
+| DELETE | `/patients/{id}/notes/{note_id}` | 204 |
+| GET | `/patients/{id}/summary` | `refresh=true` skips the cache |
 
----
+## Extras (beyond the brief)
 
-## Agent-First CLI (`ascertain`) & `AGENTS.md`
+Every extra is marked **Extra** in the UI. They are demos, not production features, and each comes with a caveat:
 
-Use the built-in CLI to drive patients, clinical summaries, Prior Auth jobs, X12 EDI exports, FHIR R4 bundles, and multi-model comparisons directly from a terminal or AI agent (Claude Code, Antigravity, Codex). Pass `--json` for machine-readable output:
+| Extra | What it does | Caveat |
+|---|---|---|
+| **Prior Auth Agent** (`/agents`) | Queues prior-auth, referral, eligibility and audit jobs on Redis; a worker maps ICD-10/CPT codes, runs safety rules, drafts a packet and streams progress over SSE. Escalated jobs wait for a person to approve them. | Codes come from small lookup tables (14 conditions, 14 CPT rules). Anything it can't map is left uncoded and escalated, never guessed. The "rule score" is a hand-weighted number, not a probability. |
+| **Allergy and escalation rules** | Escalates critical patients, missing conditions, unmapped codes, and contrast allergies (iodinated for CT, gadolinium for MRI, unnamed "contrast" for both). | Hand-written rules, not a clinical decision system. |
+| **X12 278 / 270** | Builds a sample interchange for a finished job. | Placeholder sender/receiver IDs; nothing goes to a payer. Refuses to build a 278 for an uncoded job. |
+| **Fax / PDF intake** | Pulls patient, payer and procedure from a referral PDF or text, by LLM or regex. | No OCR; scanned faxes need a text layer. |
+| **FHIR R4 export** | `GET /patients/{id}/fhir` returns a Bundle with Patient, Condition, AllergyIntolerance and DocumentReference resources. | Not checked against a FHIR validator. |
+| **SOAP assist and model picker** | Restructures a rough note as SOAP; lets you choose the summary model. | |
+| **Model Arena** (`/compare`) | Runs two models on the same chart side by side. | Groundedness and specificity scores are string checks against the chart. |
+| **Rule regression cases** | `backend/evals/` holds 13 cases for the coding and escalation rules. | They test the rules, not an LLM. Only `--live-llm` sends the summary check through a model. |
+| **TLA+ model** (`formal/`) | Models the patient lifecycle and version check; `everystate` explores 3.7M states with no violations, and a recorded API run is checked against the model. | Checks the design, not the code. Needs the `everystate` binary. |
+| **CLI** | `uv run --directory backend ascertain --json ...` drives the API from a shell or an AI agent. See [AGENTS.md](AGENTS.md). | |
+| **GCP deploy** (`deploy/gcp/`) | Cloud Run + Cloud SQL via a script or Terraform. | Not deployed; untested against a live project. |
+| **Architecture** and **How I Built This** pages | A system diagram with live health readings, and the prompt log from building this with an AI coding agent, including the defects caught in review. | |
+
+## Tests and checks
 
 ```bash
-uv run --directory backend ascertain --json health
-uv run --directory backend ascertain --json patients list --status critical --limit 5
-uv run --directory backend ascertain --json agents dispatch <PATIENT_ID> --payer "Aetna" --procedure "MRI Brain" --wait
-uv run --directory backend ascertain agents edi <TASK_ID>
-uv run --directory backend ascertain --json llm compare <PATIENT_ID> --model-a gemini:gemini-2.5-flash --model-b anthropic:claude-sonnet-4-6
+make test       # everything below except Playwright
+make gen-types  # regenerate openapi.json and the TypeScript API types
 ```
 
-See [AGENTS.md](AGENTS.md) for full AI agent operating instructions, verification gates, and architecture invariants.
+- Backend: `ruff`, `ty`, `mypy --strict`, `pytest` (26 tests, about 90% branch + line coverage, gate at 89%), then the 13 rule cases.
+- Frontend: `tsc --noEmit`, `biome check`, `vitest` (18 tests), `vite build`.
+- Formal: `everystate` model check and trace check.
+- End to end, against the running compose stack:
 
----
-
-## Deploying to Google Cloud Platform (GCP)
-
-Two turnkey deployment paths are included:
-
-### Option A: One-Command Cloud Run + Cloud SQL Script
-```bash
-gcloud auth login
-export GCP_PROJECT_ID="your-gcp-project-id"
-export GCP_REGION="us-central1"
-export GEMINI_API_KEY="optional-gemini-key"
-./deploy/gcp/deploy.sh
-```
-
-### Option B: Terraform + Cloud Build CI/CD
-- Provision infrastructure with Terraform in [deploy/gcp/terraform/](deploy/gcp/terraform/):
   ```bash
-  cd deploy/gcp/terraform
-  terraform init
-  terraform apply -var="project_id=your-gcp-project-id" -var="db_password=strong-password"
+  cd e2e && npm install && npx playwright install chromium
+  BASE_URL=http://localhost:3000 npx playwright test
   ```
-- Connect [deploy/gcp/cloudbuild.yaml](deploy/gcp/cloudbuild.yaml) to a Cloud Build trigger for automated deployments on push.
+
+## Running without Docker
+
+You need PostgreSQL and Redis running locally; set `DATABASE_URL` and `REDIS_URL` to match.
+
+```bash
+cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
+cd frontend && npm install && npm run dev
+```
+
+## What I'd do next, and what I left out
+
+- **Auth and audit.** No login, roles or PHI access log. Those come first before any real data.
+- **Coding.** The lookup tables are a stand-in. A real deployment needs a licensed code set, payer-specific rules, and a person to review anything uncoded.
+- **Questions for a practice before building prior auth for real:** which payers and services cause the most denials, where staff rekey data today, which EHR holds the source of truth, and who signs off an escalation.

@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api, type PatientQueryParams } from '../lib/api';
 import type {
@@ -26,12 +32,26 @@ export function usePatientStats() {
   });
 }
 
-export function usePatientsList(params: PatientQueryParams) {
+export function usePatientsList(params: PatientQueryParams, enabled = true) {
   return useQuery({
     queryKey: queryKeys.list(params),
     queryFn: () => api.listPatients(params),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+    enabled,
+  });
+}
+
+/** Loads patients page by page for the virtualized list; call fetchNextPage near the end. */
+export function usePatientsInfinite(params: Omit<PatientQueryParams, 'page'>, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['patients', 'infinite', params] as const,
+    queryFn: ({ pageParam }) => api.listPatients({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page < last.total_pages ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    enabled,
   });
 }
 

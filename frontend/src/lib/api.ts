@@ -236,7 +236,7 @@ export const api = {
       escalation_pass: boolean;
       coding_pass: boolean;
       faithfulness_pass: boolean;
-      confidence: number;
+      rule_score: number;
     }[];
   }> {
     return request('/system/evals');

@@ -6,6 +6,7 @@ import { useAddNote, useAssistNote, useDeleteNote, usePatientNotes } from '../ho
 import { formatCategoryLabel, formatDateTime } from '../lib/format';
 import type { NoteCategory } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
+import { ExtraBadge } from './Extra';
 
 const CATEGORIES: NoteCategory[] = ['progress', 'consultation', 'lab', 'medication', 'discharge'];
 
@@ -205,6 +206,7 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
           >
             <Wand2 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
             {assistNote.isPending ? 'Structuring...' : 'Structure as SOAP'}
+            <ExtraBadge className="ml-0.5" />
           </button>
 
           <button

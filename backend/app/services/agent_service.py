@@ -1,6 +1,7 @@
 """Asynchronous AI clinical operations agent pipeline, guardrails, and FHIR R4 export."""
 
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,41 +26,116 @@ ICD10_MAP: dict[str, str] = {
     "mild persistent asthma": "J45.30 — Mild persistent asthma, uncomplicated",
     "atrial fibrillation": "I48.91 — Unspecified atrial fibrillation",
     "hypothyroidism": "E03.9 — Hypothyroidism, unspecified",
-    "chronic kidney disease stage 3": "N18.30 — Chronic kidney disease, stage 3",
-    "osteoarthritis": "M19.90 — Unspecified osteoarthritis",
+    "chronic kidney disease stage 3": "N18.30 — Chronic kidney disease, stage 3 unspecified",
+    "osteoarthritis": "M19.90 — Unspecified osteoarthritis, unspecified site",
     "gastroesophageal reflux disease": "K21.9 — GERD without esophagitis",
-    "coronary artery disease": "I25.10 — Atherosclerotic heart disease",
-    "migraine without aura": "G43.009 — Migraine without aura",
+    "coronary artery disease": "I25.10 — Atherosclerotic heart disease of native coronary artery",
+    "migraine without aura": "G43.009 — Migraine without aura, not intractable",
     "iron deficiency anemia": "D50.9 — Iron deficiency anemia, unspecified",
     "generalized anxiety disorder": "F41.1 — Generalized anxiety disorder",
-    "obstructive sleep apnea": "G47.33 — Obstructive sleep apnea",
+    "obstructive sleep apnea": "G47.33 — Obstructive sleep apnea (adult)",
 }
 
-CPT_HINTS: list[tuple[str, str]] = [
-    ("mri", "70553 — MRI with and without contrast"),
-    ("ct", "71260 — Computed tomography with contrast"),
-    ("cardiology", "99244 — Outpatient cardiology consultation"),
-    ("biologic", "J0129 — Specialty biologic infusion/injection"),
-    ("sleep", "95810 — Polysomnography (sleep study)"),
-    ("echo", "93306 — Transthoracic echocardiography"),
-    ("lab", "80053 — Comprehensive metabolic panel"),
+# Ordered CPT rules matched with whole-word regexes against the ordered service.
+# This is a demo lookup, not a coding engine: anything it cannot place is left
+# uncoded and the task is escalated for a human coder rather than guessed.
+_WITH_AND_WITHOUT = r"\bwith\s+and\s+without\s+contrast\b"
+_WITHOUT = r"\bwithout\s+contrast\b"
+_WITH = r"\bwith\s+contrast\b"
+
+CPT_RULES: list[tuple[tuple[str, ...], str]] = [
+    (
+        (r"\bmri\b", r"\bbrain\b", _WITH_AND_WITHOUT),
+        "70553 — MRI brain without contrast, followed by with contrast",
+    ),
+    ((r"\bmri\b", r"\bbrain\b", _WITH), "70552 — MRI brain with contrast"),
+    ((r"\bmri\b", r"\bbrain\b"), "70551 — MRI brain without contrast"),
+    (
+        (r"\bct\b", r"\bchest\b", _WITH_AND_WITHOUT),
+        "71270 — CT thorax without contrast, followed by with contrast",
+    ),
+    ((r"\bct\b", r"\bchest\b", _WITH), "71260 — CT thorax with contrast"),
+    ((r"\bct\b", r"\bchest\b"), "71250 — CT thorax without contrast"),
+    ((r"\bct\b", r"\bhead\b"), "70450 — CT head/brain without contrast"),
+    ((r"\bcardiology\b", r"\bconsult(ation)?\b"), "99244 — Office consultation, moderate complexity"),
+    ((r"\b(polysomnograph\w*|sleep\s+study)\b",), "95810 — Polysomnography, attended, 4+ parameters"),
+    ((r"\b(transthoracic\s+)?echocardiogra\w*\b|\becho\b",), "93306 — Transthoracic echocardiography, complete"),
+    ((r"\b(electrocardiogra\w*|ecg|ekg)\b",), "93000 — Electrocardiogram, 12-lead with interpretation"),
+    ((r"\bcomprehensive\s+metabolic\b|\bcmp\b",), "80053 — Comprehensive metabolic panel"),
+    ((r"\b(hba1c|a1c|hemoglobin\s+a1c)\b",), "83036 — Hemoglobin A1c"),
+    ((r"\blipid\s+panel\b",), "80061 — Lipid panel"),
 ]
+
+_IODINATED_ALLERGY = re.compile(r"\b(iodin\w*|iohexol|iopamidol|iodixanol|omnipaque|isovue|visipaque)\b")
+_GADOLINIUM_ALLERGY = re.compile(r"\b(gadolin\w*|gadobutrol|gadoterate|gadavist|dotarem|magnevist)\b")
+_GENERIC_CONTRAST_ALLERGY = re.compile(r"\bcontrast\b")
+
+
+def _matches_all(patterns: tuple[str, ...], text: str) -> bool:
+    return all(re.search(pattern, text) for pattern in patterns)
+
+
+def _map_cpt(procedure: str) -> str | None:
+    """Return the first CPT rule that matches the ordered service, or None."""
+    text = procedure.lower()
+    for patterns, label in CPT_RULES:
+        if _matches_all(patterns, text):
+            return label
+    return None
+
+
+def _unmapped_conditions(patient: Patient) -> list[str]:
+    return [c for c in patient.conditions or [] if c.lower() not in ICD10_MAP]
 
 
 def _extract_codes(patient: Patient, procedure: str) -> tuple[list[str], list[str]]:
-    """Map documented patient conditions to ICD-10-CM and procedure text to CPT codes."""
-    icd10: list[str] = []
-    for cond in patient.conditions or []:
-        code = ICD10_MAP.get(cond.lower())
-        icd10.append(code if code else f"R69 — {cond}")
-    if not icd10:
-        icd10.append("Z00.00 — General adult medical examination")
+    """Map documented conditions to ICD-10-CM and the ordered service to CPT.
 
-    proc_lower = procedure.lower()
-    cpt = [label for keyword, label in CPT_HINTS if keyword in proc_lower]
-    if not cpt:
-        cpt.append("99214 — Established patient outpatient evaluation & management")
-    return icd10, cpt
+    Conditions or services the lookup cannot place are left out (never coded as
+    a placeholder); `_evaluate_guardrails` escalates those tasks for manual coding.
+    """
+    icd10 = [ICD10_MAP[c.lower()] for c in patient.conditions or [] if c.lower() in ICD10_MAP]
+    cpt_label = _map_cpt(procedure)
+    return icd10, [cpt_label] if cpt_label else []
+
+
+def _contrast_agent(procedure: str) -> str | None:
+    """Return 'gadolinium', 'iodinated' or None for the contrast the service implies."""
+    text = procedure.lower()
+    uses_contrast = re.search(_WITH_AND_WITHOUT, text) or (
+        re.search(r"\bcontrast\b", text) and not re.search(_WITHOUT, text)
+    )
+    if not uses_contrast:
+        return None
+    if re.search(r"\b(mri|mra|magnetic\s+resonance)\b", text):
+        return "gadolinium"
+    return "iodinated"
+
+
+def _allergy_conflicts(patient: Patient, procedure: str) -> list[str]:
+    """Return allergies that conflict with the ordered service.
+
+    Iodinated-contrast allergies matter for CT and angiography; gadolinium
+    allergies matter for contrast MRI. An allergy that just says "contrast"
+    without naming the agent is treated as a conflict for either, since a human
+    has to find out which one it was. Any allergy named outright in the ordered
+    service (e.g. a drug) is also a conflict.
+    """
+    agent = _contrast_agent(procedure)
+    text = procedure.lower()
+    conflicts: list[str] = []
+    for allergy in patient.allergies or []:
+        a = allergy.lower()
+        iodinated = bool(_IODINATED_ALLERGY.search(a))
+        gadolinium = bool(_GADOLINIUM_ALLERGY.search(a))
+        unnamed_contrast = bool(_GENERIC_CONTRAST_ALLERGY.search(a)) and not (iodinated or gadolinium)
+        contrast_conflict = agent is not None and (
+            unnamed_contrast or (agent == "iodinated" and iodinated) or (agent == "gadolinium" and gadolinium)
+        )
+        named_in_order = len(a) >= 4 and re.search(rf"\b{re.escape(a)}\b", text) is not None
+        if contrast_conflict or named_in_order:
+            conflicts.append(allergy)
+    return conflicts
 
 
 def _evaluate_guardrails(
@@ -67,36 +143,49 @@ def _evaluate_guardrails(
     notes: list[PatientNote],
     procedure: str,
 ) -> tuple[list[str], str | None, float]:
-    """Run deterministic clinical & payer guardrails to decide auto-complete vs escalation."""
+    """Run deterministic rules that decide auto-complete vs human review.
+
+    The returned score is a hand-weighted rule score (start at 0.94, subtract a
+    fixed penalty per flag). It is not a calibrated probability.
+    """
     flags: list[str] = []
-    confidence = 0.94
+    score = 0.94
+    must_escalate = False
 
     if patient.status == PatientStatus.CRITICAL.value:
         flags.append("Critical acuity patient — requires clinician co-signature before submission")
-        confidence -= 0.16
+        score -= 0.16
+        must_escalate = True
 
     if len(notes) == 0:
         flags.append("Missing supporting clinical encounter notes — high payer denial risk")
-        confidence -= 0.25
+        score -= 0.25
 
-    allergy_conflict = bool(
-        patient.allergies and ("contrast" in procedure.lower() or "biologic" in procedure.lower())
-    )
-    if allergy_conflict:
-        flags.append(f"Allergy safety check triggered ({', '.join(patient.allergies)}) for ordered service")
-        confidence -= 0.18
+    conflicts = _allergy_conflicts(patient, procedure)
+    if conflicts:
+        flags.append(f"Allergy conflict with ordered service: {', '.join(conflicts)}")
+        score -= 0.18
+        must_escalate = True
 
     if not patient.conditions:
-        flags.append("No documented active ICD-10 conditions supporting medical necessity")
-        confidence -= 0.15
+        flags.append("No documented conditions supporting medical necessity")
+        score -= 0.15
+        must_escalate = True
 
-    confidence = round(max(0.35, min(0.99, confidence)), 2)
-    escalation_reason = (
-        "; ".join(flags)
-        if (confidence < 0.80 or patient.status == PatientStatus.CRITICAL.value or allergy_conflict)
-        else None
-    )
-    return flags, escalation_reason, confidence
+    unmapped = _unmapped_conditions(patient)
+    if unmapped:
+        flags.append(f"No ICD-10-CM mapping for: {', '.join(unmapped)} — needs manual coding")
+        score -= 0.10
+        must_escalate = True
+
+    if _map_cpt(procedure) is None:
+        flags.append(f"No CPT/HCPCS mapping for ordered service '{procedure}' — needs manual coding")
+        score -= 0.10
+        must_escalate = True
+
+    score = round(max(0.35, min(0.99, score)), 2)
+    escalation_reason = "; ".join(flags) if (score < 0.80 or must_escalate) else None
+    return flags, escalation_reason, score
 
 
 def _build_agent_prompt(
@@ -288,7 +377,7 @@ async def process_agent_task(
                 "patient_id": task.patient_id,
                 "stage": "drafting_with_llm",
                 "status": task.status,
-                "message": "Synthesizing submission packet with Gemini LLM",
+                "message": "Drafting submission packet (LLM if configured, else template)",
             }
         )
         cfg = settings or get_settings()

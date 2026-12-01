@@ -4,6 +4,13 @@ from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import ConflictError
+from app.models.patient import Patient
+from app.schemas.patient import PatientUpdate
+from app.services import patient_service
 
 
 def _sample_patient_payload(**overrides: object) -> dict[str, object]:
@@ -196,3 +203,46 @@ async def test_patient_auto_mrn_generation(client: AsyncClient, mrn_val: str | N
     res = await client.post("/patients", json=payload)
     assert res.status_code == 201
     assert res.json()["mrn"].startswith("MRN-")
+
+
+async def test_update_requires_version_and_rejects_unknown_patient(client: AsyncClient) -> None:
+    created = (await client.post("/patients", json=_sample_patient_payload())).json()
+
+    missing_version = await client.put(f"/patients/{created['id']}", json=_sample_patient_payload())
+    assert missing_version.status_code == 422
+    assert any(d["field"] == "version" for d in missing_version.json()["error"]["details"])
+
+    unknown = await client.put("/patients/does-not-exist", json=_sample_patient_payload(version=1))
+    assert unknown.status_code == 404
+
+
+async def test_update_rejects_write_that_raced_ahead(client: AsyncClient, db_session: AsyncSession) -> None:
+    """A write committed between our read and our update must win; ours gets 409.
+
+    The session's identity map still holds the patient at version 1 after the
+    raw UPDATE below, so a check done in Python against the loaded object would
+    wrongly pass. The check has to happen in the UPDATE's WHERE clause.
+    """
+    created = (await client.post("/patients", json=_sample_patient_payload())).json()
+    loaded = await patient_service.get_patient_or_404(db_session, created["id"])
+    assert loaded.version == 1
+
+    await db_session.execute(
+        update(Patient).where(Patient.id == created["id"]).values(version=2, status="critical")
+    )
+    await db_session.commit()
+
+    with pytest.raises(ConflictError):
+        await patient_service.update_patient(
+            db_session,
+            created["id"],
+            PatientUpdate.model_validate(_sample_patient_payload(status="inactive", version=1)),
+        )
+    current = (await client.get(f"/patients/{created['id']}")).json()
+    assert current["status"] == "critical"
+    assert current["version"] == 2
+
+
+async def test_list_rejects_unknown_status_filter(client: AsyncClient) -> None:
+    res = await client.get("/patients", params={"status": "discharged"})
+    assert res.status_code == 422

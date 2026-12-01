@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pypdf import PdfReader
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import AppError
 from app.models.agent_task import AgentTask, AgentWorkflowType
 from app.models.patient import Patient
 from app.services.summary_service import _invoke_llm_if_configured
@@ -36,9 +37,18 @@ def build_x12_edi_payload(task: AgentTask, patient: Patient) -> dict[str, str]:
     first = re.sub(r"[^A-Za-z]", "", patient.first_name).upper() or "PATIENT"
     last = re.sub(r"[^A-Za-z]", "", patient.last_name).upper() or "UNKNOWN"
 
-    icd_codes = [_code_prefix(c) for c in (task.icd10_codes or ["Z00.00"])]
-    cpt_codes = [_code_prefix(c) for c in (task.cpt_codes or ["99214"])]
-    hi_elements = "*".join(f"ABK:{code.replace('.', '')}" for code in icd_codes[:4])
+    icd_codes = [_code_prefix(c) for c in (task.icd10_codes or [])]
+    cpt_codes = [_code_prefix(c) for c in (task.cpt_codes or [])]
+    if not is_eligibility and (not icd_codes or not cpt_codes):
+        raise AppError(
+            "This task has no ICD-10 or CPT code yet. A coder must assign codes before a 278 can be built.",
+            status_code=409,
+            code="needs_manual_coding",
+        )
+    # HI: first diagnosis is principal (ABK), the rest are other diagnoses (ABF).
+    hi_elements = "*".join(
+        f"{'ABK' if i == 0 else 'ABF'}:{code.replace('.', '')}" for i, code in enumerate(icd_codes[:12])
+    )
 
     body_segments = [
         f"ST*{tx_set}*0001*{version_tag}~",

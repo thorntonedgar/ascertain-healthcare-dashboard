@@ -547,7 +547,7 @@ export interface components {
             task_type: string;
             /**
              * Model A
-             * @default gemini:gemini-2.5-flash
+             * @default gemini:gemini-3.5-flash-lite
              */
             model_a: string;
             /**
@@ -824,7 +824,10 @@ export interface components {
         };
         /**
          * PatientUpdate
-         * @description Payload to update an existing patient with optional optimistic lock version.
+         * @description Payload to update an existing patient.
+         *
+         *     `version` is required: the update only applies if it matches the stored
+         *     version, so a client cannot overwrite an edit it has not seen.
          */
         PatientUpdate: {
             /** First Name */
@@ -856,7 +859,7 @@ export interface components {
             /** Last Visit */
             last_visit?: string | null;
             /** Version */
-            version?: number | null;
+            version: number;
         };
         /**
          * StatusCount
@@ -996,9 +999,9 @@ export interface operations {
                 /** @description Search by name, MRN, or email */
                 q?: string | null;
                 /** @description Filter by clinical status */
-                status?: string | null;
+                status?: components["schemas"]["PatientStatus"] | null;
                 /** @description Filter by blood type */
-                blood_type?: string | null;
+                blood_type?: components["schemas"]["BloodType"] | null;
                 sort_by?: string;
                 sort_dir?: string;
             };

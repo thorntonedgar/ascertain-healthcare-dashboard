@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend:
-    name: Backend (Lint, Mypy, Pytest >= 97%)
+    name: Backend (Lint, Mypy, Pytest >= 89%)
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -180,7 +180,7 @@ class ModelCompareRequest(BaseModel):
         default="clinical_summary",
         pattern="^(clinical_summary|prior_auth|safety_audit)$",
     )
-    model_a: str = Field(default="gemini:gemini-2.5-flash")
+    model_a: str = Field(default="gemini:gemini-3.5-flash-lite")
     model_b: str = Field(default="anthropic:claude-sonnet-4-6")
     payer_name: str = Field(default="Aetna Commercial")
     procedure_or_service: str = Field(default="MRI Brain with and without contrast (CPT 70553)")

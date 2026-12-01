@@ -1,6 +1,6 @@
 import { CheckCircle2, Cpu, Database, Layers, Radio, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-
+import { ExtraBanner } from '../components/Extra';
 import { useEvalScorecard, useSystemTelemetry } from '../hooks/usePatients';
 
 interface ArchNodeInfo {
@@ -46,9 +46,9 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
     summary:
       'Stateless async REST API handling patient CRUD, clinical notes, FHIR R4 Bundle exports, Redis summary caching, and asynchronous agent job dispatch.',
     guarantees: [
-      'Optimistic concurrency control (version) preventing lost clinician edits (HTTP 409)',
+      'Version check inside the UPDATE statement, so a stale edit gets HTTP 409 instead of overwriting',
       'Correlation X-Request-ID & X-Process-Time-Ms headers on every request',
-      '97%+ branch & statement test coverage + mypy --strict',
+      '~90% branch and line test coverage, mypy --strict',
     ],
   },
   postgres: {
@@ -84,20 +84,20 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
     summary:
       'Dedicated container consuming Prior Auth (X12 278), Referral, Eligibility (X12 270/271), and Chart Audit jobs from Redis, mapping ICD-10/CPT codes, running safety guardrails, and escalating high-risk cases.',
     guarantees: [
-      'Human-in-the-loop escalation when critical acuity, allergy conflict, or low confidence occurs',
+      'Human review when the patient is critical, an allergy conflicts, a code cannot be mapped, or the rule score is low',
       'Clean SIGTERM/SIGINT graceful shutdown',
     ],
   },
   llm: {
     id: 'llm',
-    title: 'Gemini 2.5 Flash + FHIR R4 Interop',
+    title: 'LLM Providers + FHIR R4 Export',
     layer: 'Intelligence & Healthcare Interop',
-    tech: 'Google Gemini 2.5 Flash · Deterministic Fallback · HL7 FHIR R4 Bundles',
+    tech: 'Gemini · Claude · OpenAI · Template Fallback · HL7 FHIR R4 Bundles',
     summary:
       'Synthesizes longitudinal clinical summaries, structures rough drafts into SOAP notes, drafts payer medical necessity packets, and exports HL7 FHIR R4 Patient/Condition/Allergy/DocumentReference bundles.',
     guarantees: [
       'Automatic deterministic clinical fallback on LLM timeout or missing key',
-      'Grounded strictly in chart data to prevent clinical hallucinations',
+      'Prompt restricts the model to chart data; output is spot-checked by string match, not clinically validated',
     ],
   },
   formal: {
@@ -108,7 +108,7 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
     summary:
       'Exhaustively verifies the patient lifecycle, optimistic concurrency lock, cascade delete referential integrity, and summary consistency across 3.7M+ generated states (290k+ distinct states) with 0 violations.',
     guarantees: [
-      'NoOrphanedNotes, PositiveVersions, SummaryConsistency formally proven',
+      'Model checks NoOrphanedNotes, PositiveVersions and SummaryConsistency on the design (not the code)',
       'One-command Cloud Run + Cloud SQL deployment via deploy.sh or Terraform',
     ],
   },
@@ -127,6 +127,9 @@ export default function ArchitecturePage() {
 
   return (
     <div className="space-y-6">
+      <ExtraBanner>
+        A diagram of how the services fit together, with live health readings from each one.
+      </ExtraBanner>
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
           System Design &amp; Live Architecture
@@ -316,7 +319,7 @@ export default function ArchitecturePage() {
                 y="97"
                 className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400"
               >
-                Port 8000 · 97% cov
+                Port 8000 · 90% cov
               </text>
             </g>
 
@@ -405,7 +408,7 @@ export default function ArchitecturePage() {
             <g onClick={() => setSelectedId('llm')}>
               <rect x="742" y="175" width="108" height="114" rx="10" className={nodeStyle('llm')} />
               <text x="754" y="205" className="fill-current text-[12px] font-semibold">
-                Gemini 2.5
+                LLMs
               </text>
               <text x="754" y="222" className="fill-current text-[12px] font-semibold">
                 Flash LLM
@@ -488,11 +491,12 @@ export default function ArchitecturePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
-                Clinical LLM &amp; Guardrails Evaluation Scorecard
+                Agent Rule Regression Cases
               </h2>
               <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                Automated golden-dataset benchmark verifying allergy safety escalation, ICD-10/CPT
-                coding accuracy, and clinical chart faithfulness.
+                Hand-written cases that check the agent&apos;s deterministic coding and escalation
+                rules. They test the rules, not an LLM. The summary check runs on the template
+                summary unless the harness runs with --live-llm.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 font-mono text-xs tabular-nums">
@@ -522,7 +526,7 @@ export default function ArchitecturePage() {
                       : 'CHECK'}
                   </span>
                   <span className="text-[var(--ink-muted)]">
-                    conf {Math.round(item.confidence * 100)}%
+                    rule score {Math.round(item.rule_score * 100)}
                   </span>
                 </div>
               </div>

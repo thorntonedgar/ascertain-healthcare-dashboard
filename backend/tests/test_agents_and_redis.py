@@ -44,8 +44,8 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
                 "patient_id": patient_id,
                 "workflow_type": "prior_auth",
                 "payer_name": "Aetna Commercial",
-                "procedure_or_service": "MRI Brain with contrast",
-                "clinical_context": "Evaluate recurrent syncope",
+                "procedure_or_service": "CT Chest with contrast",
+                "clinical_context": "Evaluate persistent cough",
             },
         )
     assert res.status_code == 202
@@ -53,9 +53,9 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
     assert task["status"] == "escalated"
     assert task["source"] == "llm"
     assert task["model"] == "gemini-2.5-flash"
-    assert any("Allergy safety check" in f for f in task["guardrail_flags"])
+    assert any("Allergy conflict" in f and "Iodinated" in f for f in task["guardrail_flags"])
     assert any("I10" in c for c in task["icd10_codes"])
-    assert any("70553" in c for c in task["cpt_codes"])
+    assert any("71260" in c for c in task["cpt_codes"])
 
     task_id = task["id"]
 
@@ -85,6 +85,7 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
     assert edi["transaction_set"] == "X12 278"
     assert "ISA*00*" in edi["edi_text"]
     assert "ST*278*0001*005010X217~" in edi["edi_text"]
+    assert "HI*ABK:I10*ABF:I4891~" in edi["edi_text"]
 
     # Fax / referral intake parser (deterministic fallback + validation)
     with patch(
@@ -265,3 +266,76 @@ async def test_redis_client_helpers_mocked() -> None:
         await redis_client.cache_delete("k")
         assert await redis_client.enqueue_agent_job("task-42") is True
         assert await redis_client.dequeue_agent_job(1) == "task-42"
+
+
+async def test_rules_do_not_guess_codes_or_misread_allergies(client: AsyncClient) -> None:
+    """Whole-word CPT matching, agent-specific contrast allergies, no placeholder codes."""
+    from app.models.patient import Patient, PatientNote
+    from app.services.agent_service import _evaluate_guardrails, _extract_codes
+
+    notes = [PatientNote(content="Encounter documented.")]
+
+    def patient(**kw: object) -> Patient:
+        base: dict[str, object] = {
+            "status": "active",
+            "allergies": [],
+            "conditions": ["Essential Hypertension"],
+        }
+        base.update(kw)
+        return Patient(**base)
+
+    # "ct" inside a word must not map to a CT code.
+    assert _extract_codes(patient(), "Electrocardiogram")[1][0].startswith("93000")
+    assert _extract_codes(patient(), "Laparoscopic cholecystectomy")[1] == []
+
+    # Iodinated allergy does not conflict with gadolinium MRI; gadolinium allergy does.
+    flags, reason, _ = _evaluate_guardrails(
+        patient(allergies=["Iodinated contrast"]),
+        notes,
+        "MRI Brain with and without contrast",
+    )
+    assert not any("Allergy" in f for f in flags) and reason is None
+    flags, reason, _ = _evaluate_guardrails(
+        patient(allergies=["Gadolinium"]),
+        notes,
+        "MRI Brain with contrast",
+    )
+    assert any("Allergy conflict" in f for f in flags) and reason is not None
+    # Unrelated allergy does not conflict with contrast CT; a vague "contrast dye" allergy does.
+    flags, _, _ = _evaluate_guardrails(patient(allergies=["Penicillin"]), notes, "CT Chest with contrast")
+    assert not any("Allergy" in f for f in flags)
+    flags, _, _ = _evaluate_guardrails(patient(allergies=["Contrast dye"]), notes, "MRI Brain with contrast")
+    assert any("Allergy conflict" in f for f in flags)
+    # "Without contrast" means no contrast.
+    flags, _, _ = _evaluate_guardrails(patient(allergies=["Iodine"]), notes, "CT Head without contrast")
+    assert not any("Allergy" in f for f in flags)
+
+    # Unmapped condition: no placeholder ICD-10 code, and the task escalates.
+    icd10, _ = _extract_codes(patient(conditions=["Psoriatic Arthritis"]), "Lipid panel")
+    assert icd10 == []
+    flags, reason, _ = _evaluate_guardrails(patient(conditions=["Psoriatic Arthritis"]), notes, "Lipid panel")
+    assert reason is not None and any("manual coding" in f for f in flags)
+
+
+async def test_edi_278_refuses_uncoded_task(client: AsyncClient) -> None:
+    patient_id = await _create_patient(client, status="active", conditions=["Psoriatic Arthritis"], allergies=[])
+    with (
+        patch("app.services.agent_service.enqueue_agent_job", new=AsyncMock(return_value=False)),
+        patch("app.services.agent_service._invoke_llm_if_configured", new=AsyncMock(return_value=None)),
+    ):
+        task = (
+            await client.post(
+                "/agents/tasks",
+                json={
+                    "patient_id": patient_id,
+                    "workflow_type": "prior_auth",
+                    "payer_name": "Aetna",
+                    "procedure_or_service": "Specialty biologic injection",
+                },
+            )
+        ).json()
+    assert task["status"] == "escalated"
+    assert task["icd10_codes"] == [] and task["cpt_codes"] == []
+    edi = await client.get(f"/agents/tasks/{task['id']}/edi")
+    assert edi.status_code == 409
+    assert edi.json()["error"]["code"] == "needs_manual_coding"

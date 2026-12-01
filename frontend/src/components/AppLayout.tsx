@@ -17,14 +17,27 @@ import { type FormEvent, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 
 import { useTheme } from '../context/ThemeContext';
+import { ExtraBadge } from './Extra';
 
-const navItems = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/patients', label: 'Patients', icon: Users, end: false },
-  { to: '/agents', label: 'AI Agents', icon: Bot, end: false },
-  { to: '/compare', label: 'Model Arena', icon: Scale, end: false },
-  { to: '/architecture', label: 'Architecture', icon: Network, end: false },
-  { to: '/how-i-built-this', label: 'How I Built This', icon: BookOpen, end: false },
+const navGroups = [
+  {
+    heading: 'Take-home brief',
+    extra: false,
+    items: [
+      { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+      { to: '/patients', label: 'Patients', icon: Users, end: false },
+    ],
+  },
+  {
+    heading: 'Extras',
+    extra: true,
+    items: [
+      { to: '/agents', label: 'Prior Auth Agent', icon: Bot, end: false },
+      { to: '/compare', label: 'Model Arena', icon: Scale, end: false },
+      { to: '/architecture', label: 'Architecture', icon: Network, end: false },
+      { to: '/how-i-built-this', label: 'How I Built This', icon: BookOpen, end: false },
+    ],
+  },
 ];
 
 export function AppLayout() {
@@ -74,31 +87,39 @@ export function AppLayout() {
           </button>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex-1 space-y-1 p-3">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
-                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
-                }`
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-              {label}
-            </NavLink>
+        <nav aria-label="Primary navigation" className="flex-1 space-y-4 p-3">
+          {navGroups.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              <div className="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                {group.heading}
+                {group.extra && <ExtraBadge />}
+              </div>
+              {group.items.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-teal-50 text-teal-800 dark:bg-teal-500/15 dark:text-teal-300'
+                        : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
         <div className="border-t border-[var(--border-subtle)] p-4">
           <div className="rounded-lg bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--ink-secondary)]">
-            <div className="font-medium text-[var(--ink-primary)]">Clinical Workspace</div>
-            <div className="mt-0.5 text-[var(--ink-muted)]">Outpatient Care Telemetry</div>
+            <div className="font-medium text-[var(--ink-primary)]">Items marked Extra</div>
+            <div className="mt-0.5 text-[var(--ink-muted)]">go beyond the take-home brief.</div>
           </div>
         </div>
       </aside>

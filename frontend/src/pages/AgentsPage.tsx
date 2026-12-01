@@ -16,6 +16,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ExtraBanner } from '../components/Extra';
 import { useToast } from '../context/ToastContext';
 import {
   useAgentTasks,
@@ -246,6 +247,11 @@ export default function AgentsPage() {
 
   return (
     <div className="space-y-6">
+      <ExtraBanner>
+        A demo of the prior-auth work Ascertain does. Codes come from a small lookup table and
+        escalation from hand-written rules. Anything the table cannot code is sent to a person
+        instead of guessed. The X12 278/270 output is a sample envelope; nothing goes to a payer.
+      </ExtraBanner>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
@@ -504,7 +510,9 @@ export default function AgentsPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
                     {task.confidence_score !== null && (
                       <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-1 font-mono font-medium text-[var(--ink-primary)]">
-                        Confidence: {Math.round(task.confidence_score * 100)}%
+                        <span title="Hand-weighted rule score: starts at 94 and loses points per flag. Not a probability.">
+                          Rule score: {Math.round(task.confidence_score * 100)}
+                        </span>
                       </span>
                     )}
                     <button

@@ -4,7 +4,7 @@ import math
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import asc, desc, func, or_, select
+from sqlalchemy import asc, case, desc, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,9 +33,25 @@ SORT_COLUMNS = {
 }
 
 
-def serialize_patient(patient: Patient, note_count: int | None = None) -> PatientResponse:
+async def _note_counts(db: AsyncSession, patient_ids: list[str]) -> dict[str, int]:
+    """Return note counts for the given patients in one GROUP BY query."""
+    if not patient_ids:
+        return {}
+    result = await db.execute(
+        select(PatientNote.patient_id, func.count(PatientNote.id))
+        .where(PatientNote.patient_id.in_(patient_ids))
+        .group_by(PatientNote.patient_id)
+    )
+    return {pid: int(count) for pid, count in result.all()}
+
+
+async def note_count_for(db: AsyncSession, patient_id: str) -> int:
+    """Return the number of notes attached to one patient."""
+    return (await _note_counts(db, [patient_id])).get(patient_id, 0)
+
+
+def serialize_patient(patient: Patient, note_count: int = 0) -> PatientResponse:
     """Convert ORM Patient to PatientResponse."""
-    count = note_count if note_count is not None else len(patient.notes)
     return PatientResponse(
         id=patient.id,
         mrn=patient.mrn,
@@ -53,7 +69,7 @@ def serialize_patient(patient: Patient, note_count: int | None = None) -> Patien
         conditions=list(patient.conditions or []),
         last_visit=patient.last_visit,
         version=patient.version,
-        note_count=count,
+        note_count=note_count,
         created_at=patient.created_at,
         updated_at=patient.updated_at,
     )
@@ -92,10 +108,10 @@ async def list_patients(
                 Patient.email.ilike(term),
             )
         )
-    if status and status.strip():
-        filters.append(Patient.status == status.strip().lower())
-    if blood_type and blood_type.strip():
-        filters.append(Patient.blood_type == blood_type.strip())
+    if status:
+        filters.append(Patient.status == status)
+    if blood_type:
+        filters.append(Patient.blood_type == blood_type)
 
     if filters:
         stmt = stmt.where(*filters)
@@ -117,11 +133,12 @@ async def list_patients(
     stmt = stmt.order_by(*order_clauses).offset(offset).limit(page_size)
     result = await db.execute(stmt)
     patients = list(result.scalars().all())
+    counts = await _note_counts(db, [p.id for p in patients])
 
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
 
     return PatientListResponse(
-        items=[serialize_patient(p) for p in patients],
+        items=[serialize_patient(p, counts.get(p.id, 0)) for p in patients],
         total=total,
         page=page,
         page_size=page_size,
@@ -173,32 +190,45 @@ async def update_patient(
     patient_id: str,
     payload: PatientUpdate,
 ) -> Patient:
-    """Update an existing patient with optimistic concurrency protection."""
-    patient = await get_patient_or_404(db, patient_id)
+    """Update a patient only if the caller's version matches the stored one.
 
-    if payload.version is not None and payload.version != patient.version:
-        raise ConflictError(
-            f"Patient record was modified concurrently (expected version {payload.version}, "
-            f"current version {patient.version}). Please refresh and retry."
+    The version check and the write happen in one UPDATE ... WHERE version = :v
+    statement, so two clients holding the same version cannot both succeed.
+    """
+    now = datetime.now(UTC)
+    stmt = (
+        update(Patient)
+        .where(Patient.id == patient_id, Patient.version == payload.version)
+        .values(
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            date_of_birth=payload.date_of_birth,
+            email=str(payload.email),
+            phone=payload.phone,
+            address=payload.address,
+            blood_type=payload.blood_type.value,
+            status=payload.status.value,
+            allergies=payload.allergies,
+            conditions=payload.conditions,
+            last_visit=payload.last_visit,
+            version=Patient.version + 1,
+            updated_at=now,
         )
-
-    patient.first_name = payload.first_name
-    patient.last_name = payload.last_name
-    patient.date_of_birth = payload.date_of_birth
-    patient.email = str(payload.email)
-    patient.phone = payload.phone
-    patient.address = payload.address
-    patient.blood_type = payload.blood_type.value
-    patient.status = payload.status.value
-    patient.allergies = payload.allergies
-    patient.conditions = payload.conditions
-    patient.last_visit = payload.last_visit
-    patient.version += 1
-    patient.updated_at = datetime.now(UTC)
-
+        .execution_options(synchronize_session=False)
+    )
+    result = await db.execute(stmt)
+    if getattr(result, "rowcount", 0) == 0:
+        await db.rollback()
+        current = await get_patient_or_404(db, patient_id)
+        raise ConflictError(
+            f"Patient record was modified by someone else (you sent version {payload.version}, "
+            f"current version is {current.version}). Refresh and try again."
+        )
     await db.commit()
-    await db.refresh(patient)
-    return patient
+    refreshed = await db.execute(
+        select(Patient).where(Patient.id == patient_id).execution_options(populate_existing=True)
+    )
+    return refreshed.scalar_one()
 
 
 async def delete_patient(db: AsyncSession, patient_id: str) -> None:
@@ -272,37 +302,43 @@ async def delete_patient_note(db: AsyncSession, patient_id: str, note_id: str) -
 
 
 async def get_dashboard_stats(db: AsyncSession) -> PatientStatsResponse:
-    """Compute aggregated clinical metrics and high-priority attention queue."""
-    patients_result = await db.execute(select(Patient))
-    patients = list(patients_result.scalars().all())
-
-    notes_count_res = await db.execute(select(func.count(PatientNote.id)))
-    total_notes = int(notes_count_res.scalar_one())
-
+    """Compute dashboard counts in SQL and return the priority attention queue."""
+    status_rows = await db.execute(select(Patient.status, func.count(Patient.id)).group_by(Patient.status))
     status_counts: dict[str, int] = {s.value: 0 for s in PatientStatus}
-    blood_counts: dict[str, int] = {}
-    total_age = 0
+    for status_value, count in status_rows.all():
+        status_counts[status_value] = int(count)
 
-    for patient in patients:
-        status_counts[patient.status] = status_counts.get(patient.status, 0) + 1
-        blood_counts[patient.blood_type] = blood_counts.get(patient.blood_type, 0) + 1
-        total_age += patient.age
-
-    total_patients = len(patients)
-    average_age = round(total_age / total_patients, 1) if total_patients > 0 else 0.0
-
-    # Priority attention queue: critical first, then follow_up, ordered by most recent visit
-    priority_rank = {
-        PatientStatus.CRITICAL.value: 0,
-        PatientStatus.FOLLOW_UP.value: 1,
-    }
-    attention = [p for p in patients if p.status in priority_rank]
-    attention.sort(
-        key=lambda p: (
-            priority_rank[p.status],
-            -(p.last_visit.timestamp() if p.last_visit else 0.0),
-        )
+    blood_rows = await db.execute(
+        select(Patient.blood_type, func.count(Patient.id))
+        .group_by(Patient.blood_type)
+        .order_by(desc(func.count(Patient.id)), asc(Patient.blood_type))
     )
+    blood_breakdown = [BloodTypeCount(blood_type=bt, count=int(c)) for bt, c in blood_rows.all()]
+
+    total_notes = int((await db.execute(select(func.count(PatientNote.id)))).scalar_one())
+    total_patients = sum(status_counts.values())
+
+    # Age is derived from date_of_birth; average the DOBs in SQL would need
+    # dialect-specific date math, so fetch only that one column.
+    dob_rows = await db.execute(select(Patient.date_of_birth))
+    today = datetime.now(UTC).date()
+    ages = [today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day)) for (dob,) in dob_rows.all()]
+    average_age = round(sum(ages) / len(ages), 1) if ages else 0.0
+
+    # Priority attention queue: critical first, then follow_up, most recent visit first.
+    priority = case(
+        (Patient.status == PatientStatus.CRITICAL.value, 0),
+        (Patient.status == PatientStatus.FOLLOW_UP.value, 1),
+        else_=2,
+    )
+    attention_rows = await db.execute(
+        select(Patient)
+        .where(Patient.status.in_([PatientStatus.CRITICAL.value, PatientStatus.FOLLOW_UP.value]))
+        .order_by(priority, desc(Patient.last_visit).nulls_last(), asc(Patient.id))
+        .limit(8)
+    )
+    attention = list(attention_rows.scalars().all())
+    attention_counts = await _note_counts(db, [p.id for p in attention])
 
     return PatientStatsResponse(
         total_patients=total_patients,
@@ -313,9 +349,6 @@ async def get_dashboard_stats(db: AsyncSession) -> PatientStatsResponse:
         total_notes=total_notes,
         average_age=average_age,
         status_breakdown=[StatusCount(status=k, count=v) for k, v in status_counts.items()],
-        blood_type_breakdown=[
-            BloodTypeCount(blood_type=k, count=v)
-            for k, v in sorted(blood_counts.items(), key=lambda item: -item[1])
-        ],
-        attention_patients=[serialize_patient(p) for p in attention[:8]],
+        blood_type_breakdown=blood_breakdown,
+        attention_patients=[serialize_patient(p, attention_counts.get(p.id, 0)) for p in attention],
     )

@@ -11,11 +11,11 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useDebounce } from '../hooks/useDebounce';
-import { usePatientsList } from '../hooks/usePatients';
+import { usePatientsInfinite, usePatientsList } from '../hooks/usePatients';
 import { formatDate } from '../lib/format';
 import type { BloodType, Patient, PatientStatus } from '../types/patient';
 import { ErrorBanner } from './ErrorBanner';
@@ -100,21 +100,29 @@ export function PatientList() {
   const debouncedSearch = useDebounce(searchInput, 200);
   const deferredSearch = useDeferredValue(debouncedSearch);
 
-  const queryParams = useMemo(
+  const baseParams = useMemo(
     () => ({
-      page: viewMode === 'virtual' ? 1 : page,
-      page_size: viewMode === 'virtual' ? 250 : 20,
       q: deferredSearch,
       status: statusFilter || undefined,
       blood_type: bloodTypeFilter || undefined,
       sort_by: sortBy,
       sort_dir: sortDir,
     }),
-    [viewMode, page, deferredSearch, statusFilter, bloodTypeFilter, sortBy, sortDir],
+    [deferredSearch, statusFilter, bloodTypeFilter, sortBy, sortDir],
   );
 
-  const { data, isLoading, isFetching, isError, error, refetch } = usePatientsList(queryParams);
-  const items = data?.items ?? [];
+  // Virtual mode loads 100 rows at a time as the user scrolls; paginated mode loads 20 per page.
+  const isVirtual = viewMode === 'virtual';
+  const paged = usePatientsList({ ...baseParams, page, page_size: 20 }, !isVirtual);
+  const infinite = usePatientsInfinite({ ...baseParams, page_size: 100 }, isVirtual);
+  const active = isVirtual ? infinite : paged;
+  const { isLoading, isFetching, isError, error, refetch } = active;
+  const data = isVirtual ? infinite.data?.pages.at(-1) : paged.data;
+  const items = useMemo(
+    () =>
+      isVirtual ? (infinite.data?.pages.flatMap((p) => p.items) ?? []) : (paged.data?.items ?? []),
+    [isVirtual, infinite.data, paged.data],
+  );
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const rowVirtualizer = useVirtualizer({
@@ -123,6 +131,15 @@ export function PatientList() {
     estimateSize: () => 68,
     overscan: 10,
   });
+
+  const virtualRows = rowVirtualizer.getVirtualItems();
+  const lastVisibleIndex = virtualRows.at(-1)?.index ?? -1;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = infinite;
+  useEffect(() => {
+    if (isVirtual && hasNextPage && !isFetchingNextPage && lastVisibleIndex >= items.length - 20) {
+      void fetchNextPage();
+    }
+  }, [isVirtual, hasNextPage, isFetchingNextPage, lastVisibleIndex, items.length, fetchNextPage]);
 
   const handleSort = useCallback(
     (field: SortField) => {
@@ -381,7 +398,7 @@ export function PatientList() {
                 position: 'relative',
               }}
             >
-              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              {virtualRows.map((virtualRow) => {
                 const patient = items[virtualRow.index];
                 if (!patient) return null;
                 return (

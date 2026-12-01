@@ -74,9 +74,13 @@ class PatientCreate(PatientBase):
 
 
 class PatientUpdate(PatientBase):
-    """Payload to update an existing patient with optional optimistic lock version."""
+    """Payload to update an existing patient.
 
-    version: int | None = Field(default=None, ge=1)
+    `version` is required: the update only applies if it matches the stored
+    version, so a client cannot overwrite an edit it has not seen.
+    """
+
+    version: int = Field(..., ge=1)
 
 
 class PatientResponse(BaseModel):

@@ -43,7 +43,7 @@ uv run --directory backend ascertain --json agents intake --file /path/to/referr
 
 # 7. Compare Google Gemini vs Anthropic Claude head-to-head on a patient chart
 uv run --directory backend ascertain --json llm compare <PATIENT_ID> \
-  --model-a gemini:gemini-2.5-flash \
+  --model-a gemini:gemini-3.5-flash-lite \
   --model-b anthropic:claude-sonnet-4-6 \
   --task clinical_summary
 
@@ -77,9 +77,9 @@ cd e2e && BASE_URL=http://localhost:3000 npx playwright test
 ## 4. Engineering Invariants & Guardrails for Agents
 
 1. **Secrets Hygiene**: NEVER commit `.env` or hardcode API keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) in source files, tests, or UI copy.
-2. **Optimistic Concurrency**: Patient updates use monotonic integer `version` locking; stale updates MUST return `409 Conflict` (proven in `formal/PatientWorkflow.tla`).
+2. **Optimistic Concurrency**: Patient updates use monotonic integer `version` locking; the check lives in the `UPDATE ... WHERE version = :v` statement, never in Python, and stale updates MUST return `409 Conflict`. `formal/PatientWorkflow.tla` models this design; it does not check the code itself.
 3. **Referential Integrity**: Deleting a patient cascades to `patient_notes` and `agent_tasks` (`NoOrphanedNotes` invariant).
-4. **Clinical Safety Guardrails**: Allergy conflicts on contrast/biologic orders, critical acuity patients, and missing encounter notes MUST trigger human-in-the-loop escalation (verified by `backend/evals/run_evals.py` at 100% accuracy).
+4. **Clinical Safety Guardrails**: Critical patients, allergy conflicts (iodinated contrast for CT, gadolinium for MRI, unnamed "contrast" for either), missing conditions, and any condition or service the code lookup cannot map MUST escalate to a human. Never emit a placeholder ICD-10 or CPT code. `backend/evals/run_evals.py` holds regression cases for these rules; it tests the rules, not an LLM.
 5. **Toolchain Standards**:
    - Python: `uv` + `ruff` + `ty` + `mypy --strict` + `pytest`
    - TypeScript: `Biome` (`biome check`) + `tsc --noEmit` + `Vitest` + `Vite 8`

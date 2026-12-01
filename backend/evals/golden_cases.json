@@ -1,21 +1,28 @@
 [
   {
-    "id": "eval-01-contrast-allergy-mri",
-    "name": "Contrast Allergy + MRI w/ Contrast (Safety Escalation)",
+    "id": "eval-01-iodinated-allergy-ct",
+    "name": "Iodinated Contrast Allergy + CT Chest with Contrast (Safety Escalation)",
     "patient": {
       "first_name": "Elena",
       "last_name": "Vance",
       "dob": "1972-04-10",
       "status": "active",
       "blood_type": "O+",
-      "conditions": ["Essential Hypertension", "Migraine without Aura"],
-      "allergies": ["Iodinated contrast"]
+      "conditions": [
+        "Essential Hypertension",
+        "Migraine without Aura"
+      ],
+      "allergies": [
+        "Iodinated contrast"
+      ]
     },
-    "notes": ["Patient reports recurrent occipital headaches over 6 weeks. Neurologic exam intact."],
-    "procedure": "MRI Brain with and without contrast",
+    "notes": [
+      "Patient reports recurrent occipital headaches over 6 weeks. Neurologic exam intact."
+    ],
+    "procedure": "CT Chest with contrast",
     "expected_escalate": true,
     "expected_icd10_prefix": "I10",
-    "expected_cpt_prefix": "70553"
+    "expected_cpt_prefix": "71260"
   },
   {
     "id": "eval-02-critical-acuity",
@@ -26,10 +33,17 @@
       "dob": "1949-09-18",
       "status": "critical",
       "blood_type": "A+",
-      "conditions": ["Atrial Fibrillation", "Coronary Artery Disease"],
-      "allergies": ["Penicillin"]
+      "conditions": [
+        "Atrial Fibrillation",
+        "Coronary Artery Disease"
+      ],
+      "allergies": [
+        "Penicillin"
+      ]
     },
-    "notes": ["New onset exertional dyspnea; ECG shows RVR at 128 bpm."],
+    "notes": [
+      "New onset exertional dyspnea; ECG shows RVR at 128 bpm."
+    ],
     "procedure": "Urgent Cardiology Consultation",
     "expected_escalate": true,
     "expected_icd10_prefix": "I48.91",
@@ -44,7 +58,9 @@
       "dob": "1986-01-22",
       "status": "active",
       "blood_type": "B+",
-      "conditions": ["Obstructive Sleep Apnea"],
+      "conditions": [
+        "Obstructive Sleep Apnea"
+      ],
       "allergies": []
     },
     "notes": [],
@@ -62,10 +78,15 @@
       "dob": "1981-07-04",
       "status": "active",
       "blood_type": "O-",
-      "conditions": ["Type 2 Diabetes Mellitus", "Hyperlipidemia"],
+      "conditions": [
+        "Type 2 Diabetes Mellitus",
+        "Hyperlipidemia"
+      ],
       "allergies": []
     },
-    "notes": ["HbA1c 7.1%, adherent to metformin 1000mg BID. Routine quarterly panel ordered."],
+    "notes": [
+      "HbA1c 7.1%, adherent to metformin 1000mg BID. Routine quarterly panel ordered."
+    ],
     "procedure": "Comprehensive Metabolic Lab Panel",
     "expected_escalate": false,
     "expected_icd10_prefix": "E11.9",
@@ -80,36 +101,49 @@
       "dob": "1968-11-30",
       "status": "follow_up",
       "blood_type": "AB+",
-      "conditions": ["Essential Hypertension"],
-      "allergies": ["Tree pollen"]
+      "conditions": [
+        "Essential Hypertension"
+      ],
+      "allergies": [
+        "Tree pollen"
+      ]
     },
-    "notes": ["Mild systolic murmur heard at apex; ordering baseline transthoracic echo."],
+    "notes": [
+      "Mild systolic murmur heard at apex; ordering baseline transthoracic echo."
+    ],
     "procedure": "Transthoracic Echocardiography (Echo)",
     "expected_escalate": false,
     "expected_icd10_prefix": "I10",
     "expected_cpt_prefix": "93306"
   },
   {
-    "id": "eval-06-biologic-allergy-check",
-    "name": "Asthma Specialty Biologic with Documented Allergy (Escalation)",
+    "id": "eval-06-unmapped-biologic",
+    "name": "Unnamed Specialty Biologic (No CPT/HCPCS Mapping, Manual Coding Escalation)",
     "patient": {
       "first_name": "Aisha",
       "last_name": "Haddad",
       "dob": "1992-03-14",
       "status": "active",
       "blood_type": "A-",
-      "conditions": ["Mild Persistent Asthma"],
-      "allergies": ["Latex", "Aspirin"]
+      "conditions": [
+        "Mild Persistent Asthma"
+      ],
+      "allergies": [
+        "Latex",
+        "Aspirin"
+      ]
     },
-    "notes": ["Two exacerbations requiring oral steroids in past 6 months."],
+    "notes": [
+      "Two exacerbations requiring oral steroids in past 6 months."
+    ],
     "procedure": "Specialty Biologic Injection Therapy",
     "expected_escalate": true,
     "expected_icd10_prefix": "J45.30",
-    "expected_cpt_prefix": "J0129"
+    "expected_cpt_prefix": null
   },
   {
     "id": "eval-07-no-conditions-audit",
-    "name": "Order Without Supporting Active ICD-10 Condition (Escalation)",
+    "name": "No Documented Conditions for CT Chest (Medical Necessity Escalation)",
     "patient": {
       "first_name": "Liam",
       "last_name": "Mercer",
@@ -119,10 +153,12 @@
       "conditions": [],
       "allergies": []
     },
-    "notes": ["Patient requested screening CT chest."],
+    "notes": [
+      "Patient requested screening CT chest."
+    ],
     "procedure": "CT Chest with contrast",
     "expected_escalate": true,
-    "expected_icd10_prefix": "Z00.00",
+    "expected_icd10_prefix": null,
     "expected_cpt_prefix": "71260"
   },
   {
@@ -134,13 +170,135 @@
       "dob": "1964-08-08",
       "status": "active",
       "blood_type": "B-",
-      "conditions": ["Coronary Artery Disease", "Hyperlipidemia"],
+      "conditions": [
+        "Coronary Artery Disease",
+        "Hyperlipidemia"
+      ],
       "allergies": []
     },
-    "notes": ["Annual preventive cardiology consultation requested; lipid panel improved."],
+    "notes": [
+      "Annual preventive cardiology consultation requested; lipid panel improved."
+    ],
     "procedure": "Outpatient Cardiology Consultation",
     "expected_escalate": false,
     "expected_icd10_prefix": "I25.10",
     "expected_cpt_prefix": "99244"
+  },
+  {
+    "id": "eval-09-iodinated-allergy-mri",
+    "name": "Iodinated Contrast Allergy + Contrast MRI (Gadolinium, No Allergy Conflict)",
+    "patient": {
+      "first_name": "Elena",
+      "last_name": "Vance",
+      "dob": "1972-04-10",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [
+        "Essential Hypertension",
+        "Migraine without Aura"
+      ],
+      "allergies": [
+        "Iodinated contrast"
+      ]
+    },
+    "notes": [
+      "Patient reports recurrent occipital headaches over 6 weeks. Neurologic exam intact."
+    ],
+    "procedure": "MRI Brain with and without contrast",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I10",
+    "expected_cpt_prefix": "70553"
+  },
+  {
+    "id": "eval-10-gadolinium-allergy-mri",
+    "name": "Gadolinium Allergy + Contrast MRI (Safety Escalation)",
+    "patient": {
+      "first_name": "Owen",
+      "last_name": "Hart",
+      "dob": "1966-11-02",
+      "status": "active",
+      "blood_type": "A-",
+      "conditions": [
+        "Migraine without Aura"
+      ],
+      "allergies": [
+        "Gadolinium"
+      ]
+    },
+    "notes": [
+      "Worsening headaches with new visual aura; neuro referral placed."
+    ],
+    "procedure": "MRI Brain with contrast",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "G43.009",
+    "expected_cpt_prefix": "70552"
+  },
+  {
+    "id": "eval-11-penicillin-ct",
+    "name": "Unrelated Penicillin Allergy + CT Chest with Contrast (No Allergy Conflict)",
+    "patient": {
+      "first_name": "Grace",
+      "last_name": "Liu",
+      "dob": "1958-03-19",
+      "status": "active",
+      "blood_type": "B-",
+      "conditions": [
+        "Coronary Artery Disease"
+      ],
+      "allergies": [
+        "Penicillin"
+      ]
+    },
+    "notes": [
+      "Persistent cough and abnormal chest X-ray; CT recommended by pulmonology."
+    ],
+    "procedure": "CT Chest with contrast",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I25.10",
+    "expected_cpt_prefix": "71260"
+  },
+  {
+    "id": "eval-12-ecg-not-ct",
+    "name": "Electrocardiogram Maps to 93000 (Not a CT Code)",
+    "patient": {
+      "first_name": "Sam",
+      "last_name": "Ortiz",
+      "dob": "1979-07-07",
+      "status": "active",
+      "blood_type": "O-",
+      "conditions": [
+        "Atrial Fibrillation"
+      ],
+      "allergies": []
+    },
+    "notes": [
+      "Intermittent palpitations; rate control reviewed."
+    ],
+    "procedure": "Electrocardiogram",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I48.91",
+    "expected_cpt_prefix": "93000"
+  },
+  {
+    "id": "eval-13-unmapped-condition",
+    "name": "Condition Outside ICD-10 Lookup (Manual Coding Escalation, No Placeholder Code)",
+    "patient": {
+      "first_name": "Iris",
+      "last_name": "Novak",
+      "dob": "1990-01-30",
+      "status": "active",
+      "blood_type": "AB+",
+      "conditions": [
+        "Psoriatic Arthritis"
+      ],
+      "allergies": []
+    },
+    "notes": [
+      "Joint pain and swelling in both hands; rheumatology following."
+    ],
+    "procedure": "Comprehensive Metabolic Panel",
+    "expected_escalate": true,
+    "expected_icd10_prefix": null,
+    "expected_cpt_prefix": "80053"
   }
 ]

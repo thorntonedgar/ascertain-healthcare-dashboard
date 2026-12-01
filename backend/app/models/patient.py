@@ -101,7 +101,10 @@ class Patient(Base):
         back_populates="patient",
         cascade="all, delete-orphan",
         order_by="desc(PatientNote.note_timestamp)",
-        lazy="selectin",
+        # Notes are loaded explicitly (list_patient_notes) and counted with a
+        # GROUP BY query, so never lazy-load the whole collection.
+        lazy="raise",
+        passive_deletes=True,
     )
 
     @property

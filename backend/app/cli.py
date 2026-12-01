@@ -152,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     llm_sub.add_parser("models", help="List available LLM models")
     l_cmp = llm_sub.add_parser("compare", help="Compare two models side-by-side on a patient chart")
     l_cmp.add_argument("patient_id")
-    l_cmp.add_argument("--model-a", default="gemini:gemini-2.5-flash")
+    l_cmp.add_argument("--model-a", default="gemini:gemini-3.5-flash-lite")
     l_cmp.add_argument("--model-b", default="anthropic:claude-sonnet-4-6")
     l_cmp.add_argument("--task", default="clinical_summary", choices=["clinical_summary", "prior_auth"])
 

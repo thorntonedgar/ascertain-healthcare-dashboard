@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
+import { ExtraBanner } from '../components/Extra';
 import { useCompareModels, useLlmModels, usePatientsList } from '../hooks/usePatients';
 
 export default function ModelComparePage() {
@@ -73,6 +74,10 @@ export default function ModelComparePage() {
 
   return (
     <div className="space-y-6">
+      <ExtraBanner>
+        Runs the same chart through two models side by side. The groundedness and specificity scores
+        are simple string checks against the chart, not clinical validation.
+      </ExtraBanner>
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
           <Scale className="h-6 w-6 text-teal-600 dark:text-teal-400" />
