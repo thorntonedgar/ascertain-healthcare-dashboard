@@ -53,9 +53,9 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
   },
   postgres: {
     id: 'postgres',
-    title: 'PostgreSQL 16 Primary Store',
+    title: 'PostgreSQL 18 Primary Store',
     layer: 'Persistence Tier',
-    tech: 'PostgreSQL 16 · asyncpg · Alembic Migrations · Foreign Key Cascades',
+    tech: 'PostgreSQL 18 · asyncpg · Alembic Migrations · Foreign Key Cascades',
     summary:
       'Authoritative relational store for patients, clinical notes, and persisted AI agent task artifacts with indexed search/sort columns and strict referential integrity.',
     guarantees: [
@@ -141,7 +141,7 @@ export default function ArchitecturePage() {
         <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
           <Database className="h-4 w-4 text-teal-600 dark:text-teal-400" />
           <div>
-            <div className="text-[11px] text-[var(--ink-muted)]">PostgreSQL 16</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">PostgreSQL 18</div>
             <div className="text-xs font-semibold text-[var(--ink-primary)] capitalize">
               {telemetry?.database_status ?? 'checking...'}
             </div>
@@ -330,7 +330,7 @@ export default function ArchitecturePage() {
                 className={nodeStyle('postgres')}
               />
               <text x="112" y="220" className="fill-current text-[13px] font-semibold">
-                PostgreSQL 16
+                PostgreSQL 18
               </text>
               <text x="112" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">
                 patients · notes · agent_tasks

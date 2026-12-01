@@ -35,10 +35,10 @@ gcloud artifacts repositories describe "${REPO}" --location="${REGION}" >/dev/nu
     --location="${REGION}" \
     --description="Ascertain Health container images"
 
-echo "==> Ensuring Cloud SQL PostgreSQL 16 instance '${SQL_INSTANCE}' exists..."
+echo "==> Ensuring Cloud SQL PostgreSQL 18 instance '${SQL_INSTANCE}' exists..."
 if ! gcloud sql instances describe "${SQL_INSTANCE}" >/dev/null 2>&1; then
   gcloud sql instances create "${SQL_INSTANCE}" \
-    --database-version=POSTGRES_16 \
+    --database-version=POSTGRES_18 \
     --tier=db-f1-micro \
     --region="${REGION}" \
     --storage-auto-increase

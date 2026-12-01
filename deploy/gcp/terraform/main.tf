@@ -22,7 +22,7 @@ resource "google_artifact_registry_repository" "repo" {
 
 resource "google_sql_database_instance" "postgres" {
   name                = "ascertain-pg"
-  database_version    = "POSTGRES_16"
+  database_version    = "POSTGRES_18"
   region              = var.region
   deletion_protection = false
 

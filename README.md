@@ -1,6 +1,6 @@
 # Ascertain Health — Clinical Patient Management Dashboard
 
-A production-ready full-stack healthcare patient management dashboard built with **React 19 (TypeScript)**, **FastAPI**, **PostgreSQL 16**, **Alembic**, **everystate (TLA+ formal verification)**, **Docker**, and **GCP Cloud Run** infrastructure.
+A production-ready full-stack healthcare patient management dashboard built with **React 19 (TypeScript)**, **FastAPI**, **PostgreSQL 18**, **Redis 7**, **Alembic**, **everystate (TLA+ formal verification)**, **Docker**, and **GCP Cloud Run** infrastructure.
 
 ---
 
@@ -37,7 +37,7 @@ A production-ready full-stack healthcare patient management dashboard built with
                                 │ asyncpg + Alembic Migrations
                                 ▼
 ┌────────────────────────────────────────────────────────────────────┐
-│  PostgreSQL 16 (Port 5432) — 120 seeded patients + clinical notes  │
+│  PostgreSQL 18 (Port 5432) — 120 seeded patients + clinical notes  │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
