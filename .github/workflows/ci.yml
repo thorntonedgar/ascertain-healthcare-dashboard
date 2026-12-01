@@ -24,6 +24,7 @@ jobs:
       - run: uv run ty check app tests
       - run: uv run mypy app tests
       - run: uv run pytest
+      - run: PYTHONPATH=. uv run python evals/run_evals.py
 
   frontend:
     name: Frontend (Typecheck, Lint, Vitest, Build)

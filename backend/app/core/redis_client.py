@@ -87,3 +87,15 @@ async def dequeue_agent_job(timeout_seconds: int = 5) -> str | None:
         return None
     _, task_id = result
     return str(task_id)
+
+
+async def publish_agent_event(event: dict[str, Any]) -> None:
+    """Publish a real-time agent lifecycle event to Redis Pub/Sub for SSE clients."""
+    try:
+        settings = get_settings()
+        await get_redis_client().publish(
+            settings.redis_events_channel,
+            json.dumps(event, default=str),
+        )
+    except Exception as exc:
+        logger.debug("Redis publish skipped: %s", exc)

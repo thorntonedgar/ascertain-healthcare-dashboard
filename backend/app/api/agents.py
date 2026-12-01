@@ -1,23 +1,32 @@
-"""API endpoints for Redis-queued AI clinical agents, FHIR R4 export, and live telemetry."""
+"""API endpoints for Redis-queued AI clinical agents, SSE streaming, X12 EDI, intake, FHIR R4, and evals."""
 
+import asyncio
+import json
+from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import check_db_health, get_db
-from app.core.redis_client import check_redis_health
+from app.core.exceptions import AppError, NotFoundError
+from app.core.redis_client import check_redis_health, get_redis_client
+from app.models.agent_task import AgentTask
 from app.models.patient import Patient, PatientNote
 from app.schemas.agent_task import (
     AgentTaskCreate,
     AgentTaskResponse,
     SystemTelemetryResponse,
 )
-from app.services import agent_service, patient_service
+from app.services import agent_service, edi_service, patient_service
 
 router = APIRouter(tags=["AI Agents & Interoperability"])
+
+EVAL_REPORT_PATH = Path(__file__).resolve().parents[2] / "evals" / "latest_report.json"
 
 
 @router.post(
@@ -49,6 +58,45 @@ async def list_agent_tasks(
     )
 
 
+@router.get("/agents/tasks/stream")
+async def stream_agent_events(request: Request) -> StreamingResponse:
+    """Server-Sent Events (SSE) stream of live AI agent progress from Redis Pub/Sub."""
+    settings = get_settings()
+
+    async def event_generator() -> AsyncGenerator[str]:
+        yield 'event: connected\ndata: {"status": "subscribed"}\n\n'
+        pubsub = None
+        try:
+            pubsub = get_redis_client().pubsub()
+            await pubsub.subscribe(settings.redis_events_channel)
+            while not await request.is_disconnected():
+                msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
+                if msg and msg.get("data"):
+                    yield f"event: agent_progress\ndata: {msg['data']}\n\n"
+                else:
+                    yield ": heartbeat\n\n"
+                    await asyncio.sleep(0.5)
+        except Exception:
+            yield 'event: degraded\ndata: {"status": "polling_fallback"}\n\n'
+        finally:
+            if pubsub is not None:
+                try:
+                    await pubsub.unsubscribe(settings.redis_events_channel)
+                    await pubsub.aclose()
+                except Exception:
+                    pass
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @router.get("/agents/tasks/{task_id}", response_model=AgentTaskResponse)
 async def get_agent_task(
     task_id: str,
@@ -56,6 +104,25 @@ async def get_agent_task(
 ) -> AgentTaskResponse:
     """Retrieve a single agent task and its generated artifact."""
     return await agent_service.get_agent_task_or_404(db, task_id)
+
+
+@router.get("/agents/tasks/{task_id}/edi")
+async def get_agent_task_edi(
+    task_id: str,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Generate an ANSI X12 278 (Prior Auth) or X12 270 (Eligibility) EDI payload for a task."""
+    row = (
+        await db.execute(
+            select(AgentTask, Patient)
+            .join(Patient, AgentTask.patient_id == Patient.id)
+            .where(AgentTask.id == task_id)
+        )
+    ).one_or_none()
+    if row is None:
+        raise NotFoundError("AgentTask", task_id)
+    task, patient = row
+    return edi_service.build_x12_edi_payload(task, patient)
 
 
 @router.post("/agents/tasks/{task_id}/approve", response_model=AgentTaskResponse)
@@ -67,6 +134,32 @@ async def approve_agent_task(
     return await agent_service.approve_escalated_task(db, task_id)
 
 
+@router.post("/agents/intake/parse")
+async def parse_referral_intake(
+    text: str = Form(default=""),
+    file: UploadFile | None = File(default=None),
+) -> dict[str, object]:
+    """Parse an uploaded clinical referral PDF or pasted fax text into structured intake fields."""
+    raw_text = text.strip()
+    if file is not None:
+        content = await file.read()
+        filename = (file.filename or "").lower()
+        if filename.endswith(".pdf"):
+            extracted = edi_service.extract_text_from_pdf(content)
+            raw_text = f"{raw_text}\n{extracted}".strip()
+        else:
+            decoded = content.decode("utf-8", errors="ignore").strip()
+            raw_text = f"{raw_text}\n{decoded}".strip()
+
+    if len(raw_text) < 10:
+        raise AppError(
+            "Provide at least 10 characters of referral fax text or upload a readable PDF/text file.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="validation_error",
+        )
+    return await edi_service.parse_intake_document(raw_text)
+
+
 @router.get("/patients/{patient_id}/fhir")
 async def export_patient_fhir(
     patient_id: str,
@@ -76,6 +169,22 @@ async def export_patient_fhir(
     patient = await patient_service.get_patient_or_404(db, patient_id)
     notes = await patient_service.list_patient_notes(db, patient_id)
     return agent_service.build_fhir_r4_bundle(patient, notes)
+
+
+@router.get("/system/evals")
+async def get_eval_scorecard() -> dict[str, Any]:
+    """Return the latest clinical LLM & guardrails evaluation scorecard."""
+    if EVAL_REPORT_PATH.exists():
+        data = json.loads(EVAL_REPORT_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    return {
+        "total_cases": 0,
+        "escalation_accuracy": 0.0,
+        "coding_accuracy": 0.0,
+        "faithfulness_score": 0.0,
+        "cases": [],
+    }
 
 
 @router.get("/system/telemetry", response_model=SystemTelemetryResponse)

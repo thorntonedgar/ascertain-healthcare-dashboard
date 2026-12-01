@@ -312,6 +312,24 @@ describe('Ascertain Health UI workflows', () => {
     vi.spyOn(api, 'listAgentTasks').mockResolvedValue([escalatedTask]);
     vi.spyOn(api, 'enqueueAgentTask').mockResolvedValue(escalatedTask);
     vi.spyOn(api, 'approveAgentTask').mockResolvedValue({ ...escalatedTask, status: 'completed' });
+    vi.spyOn(api, 'parseIntakeDocument').mockResolvedValue({
+      patient_name: 'Elena Vance',
+      mrn: 'MRN-10001',
+      payer_name: 'BlueCross BlueShield',
+      procedure_or_service: 'MRI Brain with contrast',
+      workflow_type: 'prior_auth',
+      icd10_hints: ['I10'],
+      cpt_hints: ['70553'],
+      clinical_context: 'Headaches',
+      source: 'llm',
+      model: 'gemini-2.5-flash',
+    });
+    vi.spyOn(api, 'getAgentTaskEdi').mockResolvedValue({
+      transaction_set: 'X12 278',
+      version: '005010X217',
+      control_number: '123456789',
+      edi_text: 'ISA*00*...~',
+    });
 
     renderWithProviders(<AppRoutes />, ['/agents']);
 
@@ -320,8 +338,15 @@ describe('Ascertain Health UI workflows', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/Escalated for Review/i)).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /load sample referral fax/i }));
+    await user.click(screen.getByRole('button', { name: /parse document/i }));
+    await waitFor(() => expect(api.parseIntakeDocument).toHaveBeenCalledTimes(1));
+
     await user.click(screen.getByRole('button', { name: /enqueue agent job/i }));
     await waitFor(() => expect(api.enqueueAgentTask).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: /view x12 edi/i }));
+    expect(await screen.findByText(/ISA\*00\*/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /approve & clear escalation/i }));
     await waitFor(() => expect(api.approveAgentTask).toHaveBeenCalledWith('task-1'));
@@ -329,6 +354,22 @@ describe('Ascertain Health UI workflows', () => {
 
   it('renders interactive System Design Architecture page with live telemetry', async () => {
     const user = userEvent.setup();
+    vi.spyOn(api, 'getEvalScorecard').mockResolvedValue({
+      total_cases: 1,
+      escalation_accuracy: 1,
+      coding_accuracy: 1,
+      faithfulness_score: 1,
+      cases: [
+        {
+          id: 'eval-1',
+          name: 'Contrast Allergy MRI',
+          escalation_pass: true,
+          coding_pass: true,
+          faithfulness_pass: true,
+          confidence: 0.76,
+        },
+      ],
+    });
     vi.spyOn(api, 'getSystemTelemetry').mockResolvedValue({
       api_status: 'ok',
       database_status: 'connected',

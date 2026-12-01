@@ -77,6 +77,58 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
     missing = await client.get("/agents/tasks/does-not-exist")
     assert missing.status_code == 404
 
+    # X12 278 EDI payload generation
+    edi_res = await client.get(f"/agents/tasks/{task_id}/edi")
+    assert edi_res.status_code == 200
+    edi = edi_res.json()
+    assert edi["transaction_set"] == "X12 278"
+    assert "ISA*00*" in edi["edi_text"]
+    assert "ST*278*0001*005010X217~" in edi["edi_text"]
+
+    # Fax / referral intake parser (deterministic fallback + validation)
+    with patch(
+        "app.services.edi_service._invoke_llm_if_configured",
+        new=AsyncMock(return_value=None),
+    ):
+        intake_res = await client.post(
+            "/agents/intake/parse",
+            data={
+                "text": "Patient: Sophia Reyes (MRN-10001)\nPayer: Cigna\nProcedure: MRI Brain with contrast CPT 70553\nDiagnosis: I10"
+            },
+        )
+    assert intake_res.status_code == 200
+    parsed = intake_res.json()
+    assert parsed["payer_name"] == "Cigna"
+    assert "70553" in parsed["cpt_hints"]
+    assert "I10" in parsed["icd10_hints"]
+
+    bad_intake = await client.post("/agents/intake/parse", data={"text": "short"})
+    assert bad_intake.status_code == 422
+
+    # Eval scorecard endpoint
+    eval_res = await client.get("/system/evals")
+    assert eval_res.status_code == 200
+    assert "total_cases" in eval_res.json()
+
+    # File upload + LLM JSON extraction path for referral intake
+    llm_json = (
+        '```json\n{"patient_name": "Sophia Reyes", "mrn": "MRN-10001", '
+        '"payer_name": "UnitedHealthcare", "procedure_or_service": "Cardiology Consult", '
+        '"workflow_type": "referral", "icd10_hints": ["I10"], "cpt_hints": ["99244"], '
+        '"clinical_context": "Routine consult"}\n```'
+    )
+    with patch(
+        "app.services.edi_service._invoke_llm_if_configured",
+        new=AsyncMock(return_value=(llm_json, "gemini-2.5-flash")),
+    ):
+        upload_res = await client.post(
+            "/agents/intake/parse",
+            files={"file": ("referral.txt", b"Referral fax for Sophia Reyes Cardiology Consult", "text/plain")},
+        )
+    assert upload_res.status_code == 200
+    assert upload_res.json()["source"] == "llm"
+    assert upload_res.json()["payer_name"] == "UnitedHealthcare"
+
 
 async def test_agent_task_completes_cleanly_for_active_patient_with_notes(client: AsyncClient) -> None:
     patient_id = await _create_patient(

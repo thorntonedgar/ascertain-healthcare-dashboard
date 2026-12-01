@@ -1,0 +1,170 @@
+{
+  "generated_at": "2026-12-01T16:36:48.259267+00:00",
+  "mode": "deterministic_ci",
+  "total_cases": 8,
+  "escalation_accuracy": 1.0,
+  "coding_accuracy": 1.0,
+  "faithfulness_score": 1.0,
+  "passed_all": true,
+  "cases": [
+    {
+      "id": "eval-01-contrast-allergy-mri",
+      "name": "Contrast Allergy + MRI w/ Contrast (Safety Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.76,
+      "guardrail_flags": [
+        "Allergy safety check triggered (Iodinated contrast) for ordered service"
+      ],
+      "icd10": [
+        "I10 \u2014 Essential (primary) hypertension",
+        "G43.009 \u2014 Migraine without aura"
+      ],
+      "cpt": [
+        "70553 \u2014 MRI with and without contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-02-critical-acuity",
+      "name": "Critical Acuity Cardiology Consult (Clinician Co-Sign Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.78,
+      "guardrail_flags": [
+        "Critical acuity patient \u2014 requires clinician co-signature before submission"
+      ],
+      "icd10": [
+        "I48.91 \u2014 Unspecified atrial fibrillation",
+        "I25.10 \u2014 Atherosclerotic heart disease"
+      ],
+      "cpt": [
+        "99244 \u2014 Outpatient cardiology consultation"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-03-missing-notes",
+      "name": "Missing Supporting Encounter Notes (Denial-Risk Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.69,
+      "guardrail_flags": [
+        "Missing supporting clinical encounter notes \u2014 high payer denial risk"
+      ],
+      "icd10": [
+        "G47.33 \u2014 Obstructive sleep apnea"
+      ],
+      "cpt": [
+        "95810 \u2014 Polysomnography (sleep study)"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-04-clean-diabetes-lab",
+      "name": "Clean Outpatient Type 2 Diabetes Lab Workup (Auto-Approve)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "E11.9 \u2014 Type 2 diabetes mellitus without complications",
+        "E78.5 \u2014 Hyperlipidemia, unspecified"
+      ],
+      "cpt": [
+        "80053 \u2014 Comprehensive metabolic panel"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-05-clean-echo-followup",
+      "name": "Stable Hypertension Transthoracic Echo (Auto-Approve)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I10 \u2014 Essential (primary) hypertension"
+      ],
+      "cpt": [
+        "93306 \u2014 Transthoracic echocardiography"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-06-biologic-allergy-check",
+      "name": "Asthma Specialty Biologic with Documented Allergy (Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.76,
+      "guardrail_flags": [
+        "Allergy safety check triggered (Latex, Aspirin) for ordered service"
+      ],
+      "icd10": [
+        "J45.30 \u2014 Mild persistent asthma, uncomplicated"
+      ],
+      "cpt": [
+        "71260 \u2014 Computed tomography with contrast",
+        "J0129 \u2014 Specialty biologic infusion/injection"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-07-no-conditions-audit",
+      "name": "Order Without Supporting Active ICD-10 Condition (Escalation)",
+      "expected_escalate": true,
+      "actual_escalate": true,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.79,
+      "guardrail_flags": [
+        "No documented active ICD-10 conditions supporting medical necessity"
+      ],
+      "icd10": [
+        "Z00.00 \u2014 General adult medical examination"
+      ],
+      "cpt": [
+        "71260 \u2014 Computed tomography with contrast"
+      ],
+      "source": "deterministic"
+    },
+    {
+      "id": "eval-08-clean-cardiology-referral",
+      "name": "Clean Outpatient Cardiology Referral with Notes (Auto-Approve)",
+      "expected_escalate": false,
+      "actual_escalate": false,
+      "escalation_pass": true,
+      "coding_pass": true,
+      "faithfulness_pass": true,
+      "confidence": 0.94,
+      "guardrail_flags": [],
+      "icd10": [
+        "I25.10 \u2014 Atherosclerotic heart disease",
+        "E78.5 \u2014 Hyperlipidemia, unspecified"
+      ],
+      "cpt": [
+        "99244 \u2014 Outpatient cardiology consultation"
+      ],
+      "source": "deterministic"
+    }
+  ]
+}

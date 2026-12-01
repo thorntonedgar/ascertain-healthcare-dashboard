@@ -10,7 +10,10 @@ down:
 	docker compose down -v
 
 test-backend:
-	cd backend && uv run ruff check app tests && uv run ty check app tests && uv run mypy app tests && uv run pytest
+	cd backend && uv run ruff check app tests && uv run ty check app tests && uv run mypy app tests && uv run pytest && PYTHONPATH=. uv run python evals/run_evals.py
+
+gen-types:
+	cd backend && PYTHONPATH=. uv run python scripts/export_openapi.py && cd ../frontend && npm run gen:types
 
 test-frontend:
 	cd frontend && npm run typecheck && npm run lint && npm run test:coverage && npm run build

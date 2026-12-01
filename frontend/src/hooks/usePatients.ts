@@ -166,3 +166,11 @@ export function useSystemTelemetry() {
     refetchInterval: 5_000,
   });
 }
+
+export function useEvalScorecard() {
+  return useQuery({
+    queryKey: ['system', 'evals'] as const,
+    queryFn: () => api.getEvalScorecard(),
+    staleTime: 60_000,
+  });
+}

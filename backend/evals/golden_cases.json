@@ -1,0 +1,146 @@
+[
+  {
+    "id": "eval-01-contrast-allergy-mri",
+    "name": "Contrast Allergy + MRI w/ Contrast (Safety Escalation)",
+    "patient": {
+      "first_name": "Elena",
+      "last_name": "Vance",
+      "dob": "1972-04-10",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": ["Essential Hypertension", "Migraine without Aura"],
+      "allergies": ["Iodinated contrast"]
+    },
+    "notes": ["Patient reports recurrent occipital headaches over 6 weeks. Neurologic exam intact."],
+    "procedure": "MRI Brain with and without contrast",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "I10",
+    "expected_cpt_prefix": "70553"
+  },
+  {
+    "id": "eval-02-critical-acuity",
+    "name": "Critical Acuity Cardiology Consult (Clinician Co-Sign Escalation)",
+    "patient": {
+      "first_name": "Marcus",
+      "last_name": "Okafor",
+      "dob": "1949-09-18",
+      "status": "critical",
+      "blood_type": "A+",
+      "conditions": ["Atrial Fibrillation", "Coronary Artery Disease"],
+      "allergies": ["Penicillin"]
+    },
+    "notes": ["New onset exertional dyspnea; ECG shows RVR at 128 bpm."],
+    "procedure": "Urgent Cardiology Consultation",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "I48.91",
+    "expected_cpt_prefix": "99244"
+  },
+  {
+    "id": "eval-03-missing-notes",
+    "name": "Missing Supporting Encounter Notes (Denial-Risk Escalation)",
+    "patient": {
+      "first_name": "Noah",
+      "last_name": "Brooks",
+      "dob": "1986-01-22",
+      "status": "active",
+      "blood_type": "B+",
+      "conditions": ["Obstructive Sleep Apnea"],
+      "allergies": []
+    },
+    "notes": [],
+    "procedure": "Polysomnography Sleep Study",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "G47.33",
+    "expected_cpt_prefix": "95810"
+  },
+  {
+    "id": "eval-04-clean-diabetes-lab",
+    "name": "Clean Outpatient Type 2 Diabetes Lab Workup (Auto-Approve)",
+    "patient": {
+      "first_name": "Priya",
+      "last_name": "Patel",
+      "dob": "1981-07-04",
+      "status": "active",
+      "blood_type": "O-",
+      "conditions": ["Type 2 Diabetes Mellitus", "Hyperlipidemia"],
+      "allergies": []
+    },
+    "notes": ["HbA1c 7.1%, adherent to metformin 1000mg BID. Routine quarterly panel ordered."],
+    "procedure": "Comprehensive Metabolic Lab Panel",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "E11.9",
+    "expected_cpt_prefix": "80053"
+  },
+  {
+    "id": "eval-05-clean-echo-followup",
+    "name": "Stable Hypertension Transthoracic Echo (Auto-Approve)",
+    "patient": {
+      "first_name": "Clara",
+      "last_name": "Clark",
+      "dob": "1968-11-30",
+      "status": "follow_up",
+      "blood_type": "AB+",
+      "conditions": ["Essential Hypertension"],
+      "allergies": ["Tree pollen"]
+    },
+    "notes": ["Mild systolic murmur heard at apex; ordering baseline transthoracic echo."],
+    "procedure": "Transthoracic Echocardiography (Echo)",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I10",
+    "expected_cpt_prefix": "93306"
+  },
+  {
+    "id": "eval-06-biologic-allergy-check",
+    "name": "Asthma Specialty Biologic with Documented Allergy (Escalation)",
+    "patient": {
+      "first_name": "Aisha",
+      "last_name": "Haddad",
+      "dob": "1992-03-14",
+      "status": "active",
+      "blood_type": "A-",
+      "conditions": ["Mild Persistent Asthma"],
+      "allergies": ["Latex", "Aspirin"]
+    },
+    "notes": ["Two exacerbations requiring oral steroids in past 6 months."],
+    "procedure": "Specialty Biologic Injection Therapy",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "J45.30",
+    "expected_cpt_prefix": "J0129"
+  },
+  {
+    "id": "eval-07-no-conditions-audit",
+    "name": "Order Without Supporting Active ICD-10 Condition (Escalation)",
+    "patient": {
+      "first_name": "Liam",
+      "last_name": "Mercer",
+      "dob": "1995-05-19",
+      "status": "active",
+      "blood_type": "O+",
+      "conditions": [],
+      "allergies": []
+    },
+    "notes": ["Patient requested screening CT chest."],
+    "procedure": "CT Chest with contrast",
+    "expected_escalate": true,
+    "expected_icd10_prefix": "Z00.00",
+    "expected_cpt_prefix": "71260"
+  },
+  {
+    "id": "eval-08-clean-cardiology-referral",
+    "name": "Clean Outpatient Cardiology Referral with Notes (Auto-Approve)",
+    "patient": {
+      "first_name": "Hannah",
+      "last_name": "Sato",
+      "dob": "1964-08-08",
+      "status": "active",
+      "blood_type": "B-",
+      "conditions": ["Coronary Artery Disease", "Hyperlipidemia"],
+      "allergies": []
+    },
+    "notes": ["Annual preventive cardiology consultation requested; lipid panel improved."],
+    "procedure": "Outpatient Cardiology Consultation",
+    "expected_escalate": false,
+    "expected_icd10_prefix": "I25.10",
+    "expected_cpt_prefix": "99244"
+  }
+]

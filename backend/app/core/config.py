@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://ascertain:ascertain_dev_password@localhost:5432/ascertain_health"
     redis_url: str = "redis://localhost:6379/0"
     redis_queue_key: str = "ascertain:agent_queue"
+    redis_events_channel: str = "ascertain:agent_events"
     summary_cache_ttl_seconds: int = 300
     cors_origins: str = "http://localhost:5173,http://localhost:3000,http://localhost:8080"
 

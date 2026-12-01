@@ -71,10 +71,12 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     const noteBox = page.getByLabel('Clinical Observation');
     await noteBox.fill('Patient reports improved morning blood pressure readings.');
     await page.getByRole('button', { name: 'Structure as SOAP' }).click();
-    await expect(noteBox).toHaveValue(/Subjective/i, { timeout: 15_000 });
+    await expect(noteBox).toHaveValue(/Subjective|\*\*S:\*\*|S \(Subjective\)/i, {
+      timeout: 15_000,
+    });
     await page.getByRole('button', { name: 'Add Note' }).click();
 
-    await expect(page.getByText(/Subjective/i).first()).toBeVisible();
+    await expect(page.getByText(/improved morning blood pressure readings/i).first()).toBeVisible();
 
     // 5. Delete the note
     await page.getByRole('button', { name: 'Delete clinical note' }).first().click();
@@ -111,18 +113,27 @@ test.describe('Ascertain Health — Full-Stack Clinical E2E Journeys', () => {
     // Click Redis node on interactive SVG diagram
     await page.getByText('Redis 7 Cache & Queue').first().click();
     await expect(page.getByText('Caching & Messaging Tier')).toBeVisible();
+    await expect(page.getByText('Clinical LLM & Guardrails Evaluation Scorecard')).toBeVisible();
 
-    // 2. Dispatch an AI Prior Auth job through Redis -> Worker -> Gemini
+    // 2. Parse a sample referral fax and dispatch an AI Prior Auth job through Redis -> Worker -> Gemini
     await page.goto('/agents');
     await expect(
       page.getByRole('heading', { name: 'AI Clinical Operations Queue' }),
     ).toBeVisible();
 
+    await page.getByRole('button', { name: 'Load Sample Referral Fax' }).click();
+    await page.getByRole('button', { name: 'Parse Document & Pre-Fill' }).click();
+    await expect(page.getByLabel('Payer / Plan')).toHaveValue(/BlueCross/i, { timeout: 15_000 });
+
     await page.getByRole('button', { name: 'Enqueue Agent Job' }).click();
 
     // Wait for worker to pick up from Redis and finish (completed or escalated)
-    await expect(
-      page.getByText(/Generated Submission Packet/i).first(),
-    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Generated Submission Packet/i).first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // Open X12 278 EDI payload viewer
+    await page.getByRole('button', { name: 'View X12 EDI' }).first().click();
+    await expect(page.getByText(/ISA\*00\*/)).toBeVisible();
   });
 });

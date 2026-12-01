@@ -1,0 +1,9 @@
+{"state": {"patients": [], "notes": {}, "summaries": {}}}
+{"action": "CreatePatient", "params": {"p": "p1"}, "state": {"patients": ["p1"], "status": {"p1": "active"}, "version": {"p1": 1}}}
+{"action": "ClinicianRead", "params": {"c": "c1", "p": "p1"}, "state": {"version": {"p1": 1}}}
+{"action": "ClinicianRead", "params": {"c": "c2", "p": "p1"}, "state": {"version": {"p1": 1}}}
+{"action": "UpdatePatientStatus", "params": {"c": "c1", "p": "p1", "newStatus": "critical"}, "state": {"status": {"p1": "critical"}, "version": {"p1": 2}}}
+{"action": "RejectStaleUpdate", "params": {"c": "c2", "p": "p1"}, "state": {"status": {"p1": "critical"}, "version": {"p1": 2}}}
+{"action": "AddNote", "params": {"n": "n1", "p": "p1"}, "state": {"notes": {"n1": "p1"}}}
+{"action": "GenerateSummary", "params": {"p": "p1"}, "state": {"summaries": {"p1": 2}}}
+{"action": "DeletePatient", "params": {"p": "p1"}, "state": {"patients": [], "notes": {}, "summaries": {}}}

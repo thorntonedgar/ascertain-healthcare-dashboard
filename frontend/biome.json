@@ -6,7 +6,7 @@
     "useIgnoreFile": false
   },
   "files": {
-    "includes": ["src/**", "vite.config.ts"]
+    "includes": ["src/**", "vite.config.ts", "!src/types/api.gen.ts"]
   },
   "css": {
     "parser": {

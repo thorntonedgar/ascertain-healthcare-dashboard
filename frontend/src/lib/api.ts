@@ -15,7 +15,7 @@ import type {
   SystemTelemetry,
 } from '../types/patient';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -185,5 +185,59 @@ export const api = {
 
   getSystemTelemetry(): Promise<SystemTelemetry> {
     return request<SystemTelemetry>('/system/telemetry');
+  },
+
+  getAgentTaskEdi(taskId: string): Promise<{
+    transaction_set: string;
+    version: string;
+    control_number: string;
+    edi_text: string;
+  }> {
+    return request(`/agents/tasks/${encodeURIComponent(taskId)}/edi`);
+  },
+
+  async parseIntakeDocument(payload: { text?: string; file?: File | null }): Promise<{
+    patient_name: string | null;
+    mrn: string | null;
+    payer_name: string;
+    procedure_or_service: string;
+    workflow_type: 'prior_auth' | 'referral' | 'eligibility' | 'chart_audit';
+    icd10_hints: string[];
+    cpt_hints: string[];
+    clinical_context: string;
+    source: string;
+    model: string;
+  }> {
+    const form = new FormData();
+    if (payload.text) form.append('text', payload.text);
+    if (payload.file) form.append('file', payload.file);
+    const res = await fetch(`${API_BASE}/agents/intake/parse`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) {
+      throw new ApiError(`Intake parsing failed (${res.status}).`, res.status);
+    }
+    return res.json();
+  },
+
+  getEvalScorecard(): Promise<{
+    generated_at?: string;
+    mode?: string;
+    total_cases: number;
+    escalation_accuracy: number;
+    coding_accuracy: number;
+    faithfulness_score: number;
+    passed_all?: boolean;
+    cases: {
+      id: string;
+      name: string;
+      escalation_pass: boolean;
+      coding_pass: boolean;
+      faithfulness_pass: boolean;
+      confidence: number;
+    }[];
+  }> {
+    return request('/system/evals');
   },
 };

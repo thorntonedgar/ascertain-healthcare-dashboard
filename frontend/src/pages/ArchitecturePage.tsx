@@ -1,7 +1,7 @@
 import { CheckCircle2, Cpu, Database, Layers, Radio, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
-import { useSystemTelemetry } from '../hooks/usePatients';
+import { useEvalScorecard, useSystemTelemetry } from '../hooks/usePatients';
 
 interface ArchNodeInfo {
   id: string;
@@ -116,6 +116,7 @@ const ARCH_NODES: Record<string, ArchNodeInfo> = {
 
 export default function ArchitecturePage() {
   const { data: telemetry } = useSystemTelemetry();
+  const { data: evals } = useEvalScorecard();
   const [selectedId, setSelectedId] = useState<string>('api');
   const activeNode = ARCH_NODES[selectedId] ?? ARCH_NODES.api!;
 
@@ -480,6 +481,55 @@ export default function ArchitecturePage() {
           </div>
         </aside>
       </div>
+
+      {/* Clinical LLM & Guardrails Eval Scorecard */}
+      {evals && evals.total_cases > 0 && (
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
+                Clinical LLM &amp; Guardrails Evaluation Scorecard
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                Automated golden-dataset benchmark verifying allergy safety escalation, ICD-10/CPT
+                coding accuracy, and clinical chart faithfulness.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 font-mono text-xs tabular-nums">
+              <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Escalation: {Math.round(evals.escalation_accuracy * 100)}%
+              </span>
+              <span className="rounded-md bg-teal-50 px-2.5 py-1 font-semibold text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">
+                ICD-10/CPT: {Math.round(evals.coding_accuracy * 100)}%
+              </span>
+              <span className="rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 font-semibold text-[var(--ink-primary)]">
+                Faithfulness: {Math.round(evals.faithfulness_score * 100)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {evals.cases.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-3 text-xs"
+              >
+                <div className="font-medium text-[var(--ink-primary)]">{item.name}</div>
+                <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <span>
+                    {item.escalation_pass && item.coding_pass && item.faithfulness_pass
+                      ? 'PASS'
+                      : 'CHECK'}
+                  </span>
+                  <span className="text-[var(--ink-muted)]">
+                    conf {Math.round(item.confidence * 100)}%
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

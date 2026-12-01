@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import NotFoundError
-from app.core.redis_client import enqueue_agent_job
+from app.core.redis_client import enqueue_agent_job, publish_agent_event
 from app.models.agent_task import AgentTask, AgentTaskStatus, AgentWorkflowType
 from app.models.patient import Patient, PatientNote, PatientStatus
 from app.schemas.agent_task import AgentTaskCreate, AgentTaskResponse
@@ -79,9 +79,12 @@ def _evaluate_guardrails(
         flags.append("Missing supporting clinical encounter notes — high payer denial risk")
         confidence -= 0.25
 
-    if patient.allergies and ("contrast" in procedure.lower() or "biologic" in procedure.lower()):
+    allergy_conflict = bool(
+        patient.allergies and ("contrast" in procedure.lower() or "biologic" in procedure.lower())
+    )
+    if allergy_conflict:
         flags.append(f"Allergy safety check triggered ({', '.join(patient.allergies)}) for ordered service")
-        confidence -= 0.12
+        confidence -= 0.18
 
     if not patient.conditions:
         flags.append("No documented active ICD-10 conditions supporting medical necessity")
@@ -89,7 +92,9 @@ def _evaluate_guardrails(
 
     confidence = round(max(0.35, min(0.99, confidence)), 2)
     escalation_reason = (
-        "; ".join(flags) if (confidence < 0.80 or patient.status == PatientStatus.CRITICAL.value) else None
+        "; ".join(flags)
+        if (confidence < 0.80 or patient.status == PatientStatus.CRITICAL.value or allergy_conflict)
+        else None
     )
     return flags, escalation_reason, confidence
 
@@ -208,6 +213,15 @@ async def create_and_enqueue_task(
     await db.refresh(task)
 
     enqueued = await enqueue_agent_job(task.id)
+    await publish_agent_event(
+        {
+            "task_id": task.id,
+            "patient_id": patient.id,
+            "stage": "queued",
+            "status": task.status,
+            "message": f"Queued {task.workflow_type} for {patient.full_name} in Redis",
+        }
+    )
     if not enqueued and execute_inline_if_no_redis:
         task = await process_agent_task(db, task.id)
 
@@ -228,18 +242,55 @@ async def process_agent_task(
     task.status = AgentTaskStatus.PROCESSING.value
     task.started_at = datetime.now(UTC)
     await db.commit()
+    await publish_agent_event(
+        {
+            "task_id": task.id,
+            "patient_id": task.patient_id,
+            "stage": "fetching_chart",
+            "status": task.status,
+            "message": "Loading patient chart & clinical notes",
+        }
+    )
 
     try:
         patient = await patient_service.get_patient_or_404(db, task.patient_id)
         notes = await patient_service.list_patient_notes(db, task.patient_id)
 
+        await publish_agent_event(
+            {
+                "task_id": task.id,
+                "patient_id": task.patient_id,
+                "stage": "extracting_codes",
+                "status": task.status,
+                "message": "Mapping ICD-10-CM & CPT clinical codes",
+            }
+        )
         icd10, cpt = _extract_codes(patient, task.procedure_or_service)
+
+        await publish_agent_event(
+            {
+                "task_id": task.id,
+                "patient_id": task.patient_id,
+                "stage": "evaluating_guardrails",
+                "status": task.status,
+                "message": "Running payer policy & clinical safety guardrails",
+            }
+        )
         guardrails, escalation_reason, confidence = _evaluate_guardrails(
             patient,
             notes,
             task.procedure_or_service,
         )
 
+        await publish_agent_event(
+            {
+                "task_id": task.id,
+                "patient_id": task.patient_id,
+                "stage": "drafting_with_llm",
+                "status": task.status,
+                "message": "Synthesizing submission packet with Gemini LLM",
+            }
+        )
         cfg = settings or get_settings()
         prompt = _build_agent_prompt(task, patient, notes, icd10, cpt, guardrails)
         llm_res = await _invoke_llm_if_configured(prompt, cfg)
@@ -263,6 +314,15 @@ async def process_agent_task(
         task.completed_at = datetime.now(UTC)
         await db.commit()
         await db.refresh(task)
+        await publish_agent_event(
+            {
+                "task_id": task.id,
+                "patient_id": task.patient_id,
+                "stage": task.status,
+                "status": task.status,
+                "message": f"Workflow {task.status} ({model_name})",
+            }
+        )
         return task
     except Exception as exc:
         task.status = AgentTaskStatus.FAILED.value
@@ -270,6 +330,15 @@ async def process_agent_task(
         task.completed_at = datetime.now(UTC)
         await db.commit()
         await db.refresh(task)
+        await publish_agent_event(
+            {
+                "task_id": task.id,
+                "patient_id": task.patient_id,
+                "stage": "failed",
+                "status": task.status,
+                "message": f"Workflow failed: {exc}",
+            }
+        )
         return task
 
 
