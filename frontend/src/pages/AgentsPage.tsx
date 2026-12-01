@@ -1,13 +1,5 @@
-import {
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Play,
-  ShieldCheck,
-} from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { AlertTriangle, Bot, CheckCircle2, Clock, Loader2, Play, ShieldCheck } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -65,7 +57,6 @@ function taskStatusBadge(status: AgentTask['status']) {
           Failed
         </span>
       );
-    case 'queued':
     default:
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-500/20 dark:bg-slate-700/50 dark:text-slate-200">
@@ -80,7 +71,12 @@ export default function AgentsPage() {
   const [searchParams] = useSearchParams();
   const { pushToast } = useToast();
 
-  const { data: patientsData } = usePatientsList({ page: 1, page_size: 120, sort_by: 'name', sort_dir: 'asc' });
+  const { data: patientsData } = usePatientsList({
+    page: 1,
+    page_size: 120,
+    sort_by: 'name',
+    sort_dir: 'asc',
+  });
   const { data: tasks, isLoading, isError, error, refetch } = useAgentTasks();
   const enqueueMutation = useEnqueueAgentTask();
   const approveMutation = useApproveAgentTask();
@@ -154,7 +150,10 @@ export default function AgentsPage() {
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor="agent-patient" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="agent-patient"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Patient
             </label>
             <select
@@ -172,7 +171,10 @@ export default function AgentsPage() {
           </div>
 
           <div>
-            <label htmlFor="agent-workflow" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="agent-workflow"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Workflow Type
             </label>
             <select
@@ -190,7 +192,10 @@ export default function AgentsPage() {
           </div>
 
           <div>
-            <label htmlFor="agent-payer" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="agent-payer"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Payer / Plan
             </label>
             <select
@@ -208,7 +213,10 @@ export default function AgentsPage() {
           </div>
 
           <div>
-            <label htmlFor="agent-procedure" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="agent-procedure"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Ordered Procedure / Service
             </label>
             <input
@@ -223,7 +231,10 @@ export default function AgentsPage() {
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <label htmlFor="agent-context" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="agent-context"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Coordinator Context (optional)
             </label>
             <input
@@ -297,7 +308,9 @@ export default function AgentsPage() {
                     {taskStatusBadge(task.status)}
                   </div>
                   <div className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    <span className="font-medium uppercase">{task.workflow_type.replace('_', ' ')}</span>
+                    <span className="font-medium uppercase">
+                      {task.workflow_type.replace('_', ' ')}
+                    </span>
                     {' · '}
                     <span>{task.payer_name}</span>
                     {' · '}
@@ -367,7 +380,8 @@ export default function AgentsPage() {
               {task.output_artifact && (
                 <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4">
                   <div className="text-xs font-semibold text-[var(--ink-secondary)]">
-                    Generated Submission Packet ({task.source === 'llm' ? 'Live Gemini LLM' : 'Deterministic Engine'})
+                    Generated Submission Packet (
+                    {task.source === 'llm' ? 'Live Gemini LLM' : 'Deterministic Engine'})
                   </div>
                   <div className="mt-2 max-w-[75ch] whitespace-pre-line text-sm leading-relaxed text-[var(--ink-primary)]">
                     {task.output_artifact}

@@ -1,4 +1,14 @@
-import { ArrowLeft, Bot, Calendar, Download, Mail, MapPin, Pencil, Phone, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bot,
+  Calendar,
+  Download,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 

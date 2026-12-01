@@ -1,5 +1,5 @@
 import { FileText, Plus, Trash2, Wand2 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 
 import { useToast } from '../context/ToastContext';
 import { useAddNote, useAssistNote, useDeleteNote, usePatientNotes } from '../hooks/usePatients';
@@ -235,7 +235,8 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
           </div>
         ) : filteredNotes.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--ink-muted)]">
-            No clinical notes found{filterCategory ? ` in ${formatCategoryLabel(filterCategory)}` : ''}.
+            No clinical notes found
+            {filterCategory ? ` in ${formatCategoryLabel(filterCategory)}` : ''}.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">

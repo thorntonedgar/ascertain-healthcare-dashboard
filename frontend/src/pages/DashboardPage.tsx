@@ -134,10 +134,27 @@ export default function DashboardPage() {
               <div className="h-full animate-pulse rounded-lg bg-[var(--surface-subtle)]" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={statusChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'currentColor' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'currentColor' }} axisLine={false} tickLine={false} />
+                <BarChart
+                  data={statusChartData}
+                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="rgba(148,163,184,0.2)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 12, fill: 'currentColor' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 12, fill: 'currentColor' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <Tooltip
                     cursor={{ fill: 'rgba(148,163,184,0.12)' }}
                     contentStyle={{
@@ -171,10 +188,27 @@ export default function DashboardPage() {
               <div className="h-full animate-pulse rounded-lg bg-[var(--surface-subtle)]" />
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={bloodChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" vertical={false} />
-                  <XAxis dataKey="blood_type" tick={{ fontSize: 12, fill: 'currentColor' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'currentColor' }} axisLine={false} tickLine={false} />
+                <BarChart
+                  data={bloodChartData}
+                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="rgba(148,163,184,0.2)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="blood_type"
+                    tick={{ fontSize: 12, fill: 'currentColor' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 12, fill: 'currentColor' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <Tooltip
                     cursor={{ fill: 'rgba(148,163,184,0.12)' }}
                     contentStyle={{

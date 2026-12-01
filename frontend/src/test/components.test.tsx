@@ -9,7 +9,7 @@ import { AppRoutes } from '../App';
 import { PatientForm } from '../components/PatientForm';
 import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
-import { api, ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import type {
   ClinicalNote,
   Patient,
@@ -250,7 +250,9 @@ describe('Ascertain Health UI workflows', () => {
 
     // New patient route
     renderWithProviders(<AppRoutes />, ['/patients/new']);
-    expect(await screen.findByRole('heading', { name: /register new patient/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /register new patient/i }),
+    ).toBeInTheDocument();
     await user.type(screen.getByLabelText(/first name/i), 'Elena');
     await user.type(screen.getByLabelText(/last name/i), 'Vance');
     await user.type(screen.getByLabelText(/date of birth/i), '1984-06-15');

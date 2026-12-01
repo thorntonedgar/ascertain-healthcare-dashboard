@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { api, ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import {
   formatCategoryLabel,
   formatDate,
@@ -47,12 +47,14 @@ describe('api client', () => {
   });
 
   it('builds query strings and parses JSON responses', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 1 }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ items: [], total: 0, page: 1, page_size: 20, total_pages: 1 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
 
     const res = await api.listPatients({
       page: 2,
@@ -64,10 +66,7 @@ describe('api client', () => {
       sort_dir: 'asc',
     });
     expect(res.total).toBe(0);
-    expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('q=Elena'),
-      expect.any(Object),
-    );
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('q=Elena'), expect.any(Object));
   });
 
   it('handles 204 No Content on delete', async () => {
@@ -105,11 +104,12 @@ describe('api client', () => {
   });
 
   it('calls create, update, notes, summary, and assist endpoints', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     );
 
     const formPayload = {

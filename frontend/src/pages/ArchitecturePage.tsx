@@ -163,7 +163,8 @@ export default function ArchitecturePage() {
           <div>
             <div className="text-[11px] text-[var(--ink-muted)]">Redis Queue Depth</div>
             <div className="font-mono text-xs font-semibold text-[var(--ink-primary)] tabular-nums">
-              {telemetry?.redis_queue_depth ?? 0} pending · {telemetry?.agent_tasks_total ?? 0} total
+              {telemetry?.redis_queue_depth ?? 0} pending · {telemetry?.agent_tasks_total ?? 0}{' '}
+              total
             </div>
           </div>
         </div>
@@ -213,7 +214,12 @@ export default function ArchitecturePage() {
             </defs>
 
             {/* Connectors */}
-            <g stroke="currentColor" strokeWidth="1.5" fill="none" className="text-slate-400 dark:text-slate-600">
+            <g
+              stroke="currentColor"
+              strokeWidth="1.5"
+              fill="none"
+              className="text-slate-400 dark:text-slate-600"
+            >
               {/* Client -> Nginx */}
               <line x1="205" y1="75" x2="265" y2="75" markerEnd="url(#arrow)" />
               {/* Nginx -> FastAPI */}
@@ -225,7 +231,11 @@ export default function ArchitecturePage() {
               {/* Redis -> Worker */}
               <line x1="600" y1="275" x2="600" y2="330" markerEnd="url(#arrow)" />
               {/* Worker -> Postgres */}
-              <path d="M 480 372 L 210 372 L 210 278" markerEnd="url(#arrow)" strokeDasharray="4 3" />
+              <path
+                d="M 480 372 L 210 372 L 210 278"
+                markerEnd="url(#arrow)"
+                strokeDasharray="4 3"
+              />
               {/* FastAPI / Worker -> LLM */}
               <line x1="720" y1="75" x2="760" y2="75" />
               <path d="M 760 75 L 760 232 L 735 232" />
@@ -235,87 +245,203 @@ export default function ArchitecturePage() {
 
             {/* Connector Labels */}
             <g className="fill-slate-500 text-[10px] font-mono dark:fill-slate-400">
-              <text x="214" y="67">HTTPS</text>
-              <text x="454" y="67">/api/*</text>
-              <text x="295" y="152">asyncpg · Alembic</text>
-              <text x="610" y="158">Cache + RPUSH</text>
-              <text x="610" y="308">BLPOP Job</text>
-              <text x="295" y="364">Persist Artifacts &amp; Guardrails</text>
+              <text x="214" y="67">
+                HTTPS
+              </text>
+              <text x="454" y="67">
+                /api/*
+              </text>
+              <text x="295" y="152">
+                asyncpg · Alembic
+              </text>
+              <text x="610" y="158">
+                Cache + RPUSH
+              </text>
+              <text x="610" y="308">
+                BLPOP Job
+              </text>
+              <text x="295" y="364">
+                Persist Artifacts &amp; Guardrails
+              </text>
             </g>
 
             {/* Node: React Client */}
             <g onClick={() => setSelectedId('client')}>
               <rect x="25" y="35" width="180" height="80" rx="10" className={nodeStyle('client')} />
-              <text x="40" y="62" className="fill-current text-[13px] font-semibold">React 19 SPA</text>
-              <text x="40" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">TanStack Virtual · Zod</text>
-              <text x="40" y="97" className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400">Port 3000 / Cloud Run</text>
+              <text x="40" y="62" className="fill-current text-[13px] font-semibold">
+                React 19 SPA
+              </text>
+              <text x="40" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                TanStack Virtual · Zod
+              </text>
+              <text
+                x="40"
+                y="97"
+                className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400"
+              >
+                Port 3000 / Cloud Run
+              </text>
             </g>
 
             {/* Node: Nginx Proxy */}
             <g onClick={() => setSelectedId('proxy')}>
               <rect x="268" y="35" width="177" height="80" rx="10" className={nodeStyle('proxy')} />
-              <text x="283" y="62" className="fill-current text-[13px] font-semibold">Nginx Proxy</text>
-              <text x="283" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">Gzip · SPA · Security</text>
-              <text x="283" y="97" className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400">/api/* → FastAPI</text>
+              <text x="283" y="62" className="fill-current text-[13px] font-semibold">
+                Nginx Proxy
+              </text>
+              <text x="283" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                Gzip · SPA · Security
+              </text>
+              <text
+                x="283"
+                y="97"
+                className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400"
+              >
+                /api/* → FastAPI
+              </text>
             </g>
 
             {/* Node: FastAPI Backend */}
             <g onClick={() => setSelectedId('api')}>
               <rect x="508" y="35" width="212" height="80" rx="10" className={nodeStyle('api')} />
-              <text x="523" y="62" className="fill-current text-[13px] font-semibold">FastAPI Async API</text>
-              <text x="523" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">CRUD · FHIR R4 · Locking</text>
-              <text x="523" y="97" className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400">Port 8000 · 97% cov</text>
+              <text x="523" y="62" className="fill-current text-[13px] font-semibold">
+                FastAPI Async API
+              </text>
+              <text x="523" y="80" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                CRUD · FHIR R4 · Locking
+              </text>
+              <text
+                x="523"
+                y="97"
+                className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400"
+              >
+                Port 8000 · 97% cov
+              </text>
             </g>
 
             {/* Node: PostgreSQL */}
             <g onClick={() => setSelectedId('postgres')}>
-              <rect x="95" y="192" width="230" height="84" rx="10" className={nodeStyle('postgres')} />
-              <text x="112" y="220" className="fill-current text-[13px] font-semibold">PostgreSQL 16</text>
-              <text x="112" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">patients · notes · agent_tasks</text>
-              <text x="112" y="256" className="fill-emerald-700 text-[10px] font-mono dark:fill-emerald-400">
-                {telemetry ? `${telemetry.total_patients} patients · ${telemetry.total_notes} notes` : 'Alembic · Cloud SQL'}
+              <rect
+                x="95"
+                y="192"
+                width="230"
+                height="84"
+                rx="10"
+                className={nodeStyle('postgres')}
+              />
+              <text x="112" y="220" className="fill-current text-[13px] font-semibold">
+                PostgreSQL 16
+              </text>
+              <text x="112" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                patients · notes · agent_tasks
+              </text>
+              <text
+                x="112"
+                y="256"
+                className="fill-emerald-700 text-[10px] font-mono dark:fill-emerald-400"
+              >
+                {telemetry
+                  ? `${telemetry.total_patients} patients · ${telemetry.total_notes} notes`
+                  : 'Alembic · Cloud SQL'}
               </text>
             </g>
 
             {/* Node: Redis */}
             <g onClick={() => setSelectedId('redis')}>
-              <rect x="480" y="192" width="240" height="84" rx="10" className={nodeStyle('redis')} />
-              <text x="496" y="220" className="fill-current text-[13px] font-semibold">Redis 7 Cache &amp; Queue</text>
-              <text x="496" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">Summary TTL · FIFO Job Queue</text>
-              <text x="496" y="256" className="fill-rose-700 text-[10px] font-mono dark:fill-rose-400">
-                {telemetry ? `Status: ${telemetry.redis_status} · Depth: ${telemetry.redis_queue_depth}` : 'ascertain:agent_queue'}
+              <rect
+                x="480"
+                y="192"
+                width="240"
+                height="84"
+                rx="10"
+                className={nodeStyle('redis')}
+              />
+              <text x="496" y="220" className="fill-current text-[13px] font-semibold">
+                Redis 7 Cache &amp; Queue
+              </text>
+              <text x="496" y="238" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                Summary TTL · FIFO Job Queue
+              </text>
+              <text
+                x="496"
+                y="256"
+                className="fill-rose-700 text-[10px] font-mono dark:fill-rose-400"
+              >
+                {telemetry
+                  ? `Status: ${telemetry.redis_status} · Depth: ${telemetry.redis_queue_depth}`
+                  : 'ascertain:agent_queue'}
               </text>
             </g>
 
             {/* Node: Async Worker */}
             <g onClick={() => setSelectedId('worker')}>
-              <rect x="480" y="332" width="240" height="84" rx="10" className={nodeStyle('worker')} />
-              <text x="496" y="360" className="fill-current text-[13px] font-semibold">AI Clinical Agent Worker</text>
-              <text x="496" y="378" className="fill-slate-500 text-[11px] dark:fill-slate-400">Prior Auth · Referrals · Guardrails</text>
-              <text x="496" y="396" className="fill-amber-700 text-[10px] font-mono dark:fill-amber-400">
-                {telemetry ? `${telemetry.agent_tasks_completed} done · ${telemetry.agent_tasks_escalated} escalated` : 'python -m app.worker'}
+              <rect
+                x="480"
+                y="332"
+                width="240"
+                height="84"
+                rx="10"
+                className={nodeStyle('worker')}
+              />
+              <text x="496" y="360" className="fill-current text-[13px] font-semibold">
+                AI Clinical Agent Worker
+              </text>
+              <text x="496" y="378" className="fill-slate-500 text-[11px] dark:fill-slate-400">
+                Prior Auth · Referrals · Guardrails
+              </text>
+              <text
+                x="496"
+                y="396"
+                className="fill-amber-700 text-[10px] font-mono dark:fill-amber-400"
+              >
+                {telemetry
+                  ? `${telemetry.agent_tasks_completed} done · ${telemetry.agent_tasks_escalated} escalated`
+                  : 'python -m app.worker'}
               </text>
             </g>
 
             {/* Node: Gemini LLM + FHIR */}
             <g onClick={() => setSelectedId('llm')}>
               <rect x="742" y="175" width="108" height="114" rx="10" className={nodeStyle('llm')} />
-              <text x="754" y="205" className="fill-current text-[12px] font-semibold">Gemini 2.5</text>
-              <text x="754" y="222" className="fill-current text-[12px] font-semibold">Flash LLM</text>
-              <text x="754" y="244" className="fill-slate-500 text-[10px] dark:fill-slate-400">SOAP · Auth</text>
-              <text x="754" y="259" className="fill-slate-500 text-[10px] dark:fill-slate-400">FHIR R4</text>
-              <text x="754" y="276" className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400">
+              <text x="754" y="205" className="fill-current text-[12px] font-semibold">
+                Gemini 2.5
+              </text>
+              <text x="754" y="222" className="fill-current text-[12px] font-semibold">
+                Flash LLM
+              </text>
+              <text x="754" y="244" className="fill-slate-500 text-[10px] dark:fill-slate-400">
+                SOAP · Auth
+              </text>
+              <text x="754" y="259" className="fill-slate-500 text-[10px] dark:fill-slate-400">
+                FHIR R4
+              </text>
+              <text
+                x="754"
+                y="276"
+                className="fill-teal-700 text-[10px] font-mono dark:fill-teal-400"
+              >
                 {telemetry?.llm_configured ? 'LIVE API' : 'FALLBACK'}
               </text>
             </g>
 
             {/* Node: Formal Verification & GCP */}
             <g onClick={() => setSelectedId('formal')}>
-              <rect x="25" y="396" width="385" height="60" rx="10" className={nodeStyle('formal')} />
+              <rect
+                x="25"
+                y="396"
+                width="385"
+                height="60"
+                rx="10"
+                className={nodeStyle('formal')}
+              />
               <text x="40" y="420" className="fill-current text-[12px] font-semibold">
                 everystate TLA+ Formal Verification &amp; GCP Cloud Run
               </text>
-              <text x="40" y="439" className="fill-slate-500 text-[10px] font-mono dark:fill-slate-400">
+              <text
+                x="40"
+                y="439"
+                className="fill-slate-500 text-[10px] font-mono dark:fill-slate-400"
+              >
                 3.7M states checked · 0 invariant violations · Terraform + Cloud Build
               </text>
             </g>
@@ -342,7 +468,10 @@ export default function ArchitecturePage() {
             </div>
             <ul className="mt-2.5 space-y-2">
               {activeNode.guarantees.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
+                <li
+                  key={item}
+                  className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]"
+                >
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
                   <span>{item}</span>
                 </li>

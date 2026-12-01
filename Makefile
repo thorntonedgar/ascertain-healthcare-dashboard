@@ -10,7 +10,7 @@ down:
 	docker compose down -v
 
 test-backend:
-	cd backend && uv run ruff check app tests && uv run mypy app tests && uv run pytest
+	cd backend && uv run ruff check app tests && uv run ty check app tests && uv run mypy app tests && uv run pytest
 
 test-frontend:
 	cd frontend && npm run typecheck && npm run lint && npm run test:coverage && npm run build

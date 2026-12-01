@@ -45,17 +45,23 @@ const PatientRow = memo(function PatientRow({ patient }: PatientRowProps) {
     >
       <div className="min-w-0">
         <div className="flex items-center justify-between gap-2 md:block">
-          <span className="truncate font-medium text-[var(--ink-primary)]">{patient.full_name}</span>
+          <span className="truncate font-medium text-[var(--ink-primary)]">
+            {patient.full_name}
+          </span>
           <span className="md:hidden">
             <StatusBadge status={patient.status} />
           </span>
         </div>
         <div className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">
-          {patient.conditions.length > 0 ? patient.conditions.slice(0, 2).join(' · ') : patient.email}
+          {patient.conditions.length > 0
+            ? patient.conditions.slice(0, 2).join(' · ')
+            : patient.email}
         </div>
       </div>
 
-      <div className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums">{patient.mrn}</div>
+      <div className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
+        {patient.mrn}
+      </div>
 
       <div className="text-sm text-[var(--ink-secondary)] tabular-nums">
         <span className="text-[var(--ink-muted)] md:hidden">Age: </span>
@@ -220,8 +226,7 @@ export function PatientList() {
               ))}
             </select>
 
-            <div
-              role="group"
+            <fieldset
               aria-label="List display mode"
               className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-0.5"
             >
@@ -249,7 +254,7 @@ export function PatientList() {
                 <List className="h-3.5 w-3.5" />
                 Paginated
               </button>
-            </div>
+            </fieldset>
           </div>
         </div>
 

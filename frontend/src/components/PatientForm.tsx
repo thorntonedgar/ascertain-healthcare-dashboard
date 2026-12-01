@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Save, X } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -25,7 +25,9 @@ const patientSchema = z.object({
     .min(1, 'Date of birth is required')
     .refine((val) => {
       const parsed = new Date(val);
-      return !Number.isNaN(parsed.getTime()) && parsed <= new Date() && parsed.getFullYear() >= 1900;
+      return (
+        !Number.isNaN(parsed.getTime()) && parsed <= new Date() && parsed.getFullYear() >= 1900
+      );
     }, 'Enter a valid past date of birth after 1900'),
   email: z.string().trim().email('Enter a valid email address'),
   phone: z.string().trim().min(7, 'Phone number must be at least 7 characters').max(40),
@@ -43,12 +45,7 @@ interface PatientFormProps {
   onCancel: () => void;
 }
 
-export function PatientForm({
-  initialData,
-  isSubmitting,
-  onSubmit,
-  onCancel,
-}: PatientFormProps) {
+export function PatientForm({ initialData, isSubmitting, onSubmit, onCancel }: PatientFormProps) {
   const [allergies, setAllergies] = useState<string[]>(initialData?.allergies ?? []);
   const [conditions, setConditions] = useState<string[]>(initialData?.conditions ?? []);
   const [allergyInput, setAllergyInput] = useState('');
@@ -152,7 +149,10 @@ export function PatientForm({
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="first_name" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="first_name"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               First Name *
             </label>
             <input id="first_name" {...register('first_name')} className={inputBase} />
@@ -164,7 +164,10 @@ export function PatientForm({
           </div>
 
           <div>
-            <label htmlFor="last_name" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="last_name"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Last Name *
             </label>
             <input id="last_name" {...register('last_name')} className={inputBase} />
@@ -182,7 +185,12 @@ export function PatientForm({
             >
               Date of Birth *
             </label>
-            <input id="date_of_birth" type="date" {...register('date_of_birth')} className={inputBase} />
+            <input
+              id="date_of_birth"
+              type="date"
+              {...register('date_of_birth')}
+              className={inputBase}
+            />
             {errors.date_of_birth && (
               <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
                 {errors.date_of_birth.message}
@@ -207,17 +215,25 @@ export function PatientForm({
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="email"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Email Address *
             </label>
             <input id="email" type="email" {...register('email')} className={inputBase} />
             {errors.email && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.email.message}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {errors.email.message}
+              </p>
             )}
           </div>
 
           <div>
-            <label htmlFor="phone" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="phone"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Phone Number *
             </label>
             <input
@@ -228,12 +244,17 @@ export function PatientForm({
               className={inputBase}
             />
             {errors.phone && (
-              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.phone.message}</p>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {errors.phone.message}
+              </p>
             )}
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="address" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="address"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Residential Address *
             </label>
             <input
@@ -258,7 +279,10 @@ export function PatientForm({
         </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="blood_type" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="blood_type"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Blood Type
             </label>
             <select id="blood_type" {...register('blood_type')} className={inputBase}>
@@ -271,7 +295,10 @@ export function PatientForm({
           </div>
 
           <div>
-            <label htmlFor="status" className="block text-xs font-medium text-[var(--ink-secondary)]">
+            <label
+              htmlFor="status"
+              className="block text-xs font-medium text-[var(--ink-secondary)]"
+            >
               Care Status
             </label>
             <select id="status" {...register('status')} className={inputBase}>

@@ -1,7 +1,7 @@
 """FastAPI application entrypoint and lifecycle management."""
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -18,7 +18,7 @@ logger = logging.getLogger("ascertain.lifecycle")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Initialize schema and seed sample clinical data on startup."""
     settings = get_settings()
     if settings.auto_migrate:

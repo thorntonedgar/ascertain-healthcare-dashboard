@@ -1,6 +1,7 @@
 """Shared pytest fixtures for async FastAPI and SQLAlchemy testing."""
 
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -17,8 +18,8 @@ async def db_session() -> AsyncGenerator[AsyncSession]:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
 
     @event.listens_for(engine.sync_engine, "connect")
-    def _enable_sqlite_fks(dbapi_conn: object, _record: object) -> None:
-        cursor = dbapi_conn.cursor()  # type: ignore[attr-defined]
+    def _enable_sqlite_fks(dbapi_conn: Any, _record: object) -> None:
+        cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 

@@ -22,7 +22,12 @@ export class ApiError extends Error {
   readonly code: string;
   readonly details: ApiErrorDetail[];
 
-  constructor(message: string, status: number, code = 'request_error', details: ApiErrorDetail[] = []) {
+  constructor(
+    message: string,
+    status: number,
+    code = 'request_error',
+    details: ApiErrorDetail[] = [],
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -59,8 +64,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const envelope = body as ApiErrorEnvelope | null;
-    const message =
-      envelope?.error?.message || `Request failed with status ${response.status}.`;
+    const message = envelope?.error?.message || `Request failed with status ${response.status}.`;
     const code = envelope?.error?.code || 'http_error';
     const details = envelope?.error?.details || [];
     throw new ApiError(message, response.status, code, details);
@@ -88,7 +92,7 @@ export const api = {
     const search = new URLSearchParams();
     if (params.page) search.set('page', String(params.page));
     if (params.page_size) search.set('page_size', String(params.page_size));
-    if (params.q && params.q.trim()) search.set('q', params.q.trim());
+    if (params.q?.trim()) search.set('q', params.q.trim());
     if (params.status) search.set('status', params.status);
     if (params.blood_type) search.set('blood_type', params.blood_type);
     if (params.sort_by) search.set('sort_by', params.sort_by);
