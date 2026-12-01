@@ -97,7 +97,7 @@ The UI marks every extra with an **Extra** badge. They are demos, not production
 | **Rule regression cases** | `backend/evals/` holds 19 cases for the coding and escalation rules. | They test the rules, not an LLM. Only `--live-llm` sends the summary check through a model. |
 | **TLA+ model** (`formal/`) | Models the patient lifecycle and version check; `everystate` explores 3.7M states with no violations, and `everystate conform` checks a recorded API run against the model. | Checks the design, not the code. Needs the `everystate` binary. |
 | **CLI** | `uv run --directory backend ascertain --json ...` drives the API from a shell or an AI agent. See [AGENTS.md](AGENTS.md). | |
-| **GCP deploy** (`deploy/gcp/`) | Cloud Run + Cloud SQL via a script or Terraform. | Not deployed; untested against a live project. |
+| **GCP deploy** (`deploy/gcp/`) | Live at https://ascertain-frontend-4op54ykgmq-uc.a.run.app (API docs: https://ascertain-backend-4op54ykgmq-uc.a.run.app/docs). See "Deploying to Google Cloud" below. | Runs without Redis or the worker to keep cost down. The Terraform in `deploy/gcp/terraform/` hasn't been updated to match the script. |
 | **Architecture** and **How I Built This** pages | A system diagram with live health readings, and the prompt log from building this with an AI coding agent, including the defects caught in review. | |
 
 ## Tests and checks
@@ -125,6 +125,43 @@ You need PostgreSQL and Redis running locally; set `DATABASE_URL` and `REDIS_URL
 cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
 cd frontend && npm install && npm run dev
 ```
+
+## Deploying to Google Cloud
+
+`deploy/gcp/deploy.sh` puts the app on two Cloud Run services and the smallest Cloud SQL Postgres 18 instance. It costs about $9 a month, nearly all of it the database, and about $1 a month with the database paused.
+
+One-time setup, in a project of its own:
+
+```bash
+gcloud projects create ascertain-demo-XXXX
+gcloud billing projects link ascertain-demo-XXXX --billing-account=YOUR_ACCOUNT_ID
+```
+
+Deploy, or redeploy after changes:
+
+```bash
+GCP_PROJECT_ID=ascertain-demo-XXXX ./deploy/gcp/deploy.sh
+```
+
+Add `INCLUDE_LLM_KEYS=1` to send the Gemini, Anthropic and OpenAI keys from `.env` to Secret Manager. Without it, the live demo uses the template summaries, so nobody can spend your LLM credit.
+
+Pause the database between demos, and start it again before showing the app:
+
+```bash
+GCP_PROJECT_ID=ascertain-demo-XXXX ./deploy/gcp/db.sh stop
+```
+
+```bash
+GCP_PROJECT_ID=ascertain-demo-XXXX ./deploy/gcp/db.sh start
+```
+
+What the script does to keep cost down:
+
+- **Database:** Cloud SQL Enterprise edition `db-f1-micro`, a 10 GB HDD that doesn't grow on its own, no backups, one zone.
+- **Cloud Run:** both services scale to zero, CPU is billed only during requests, and each service is capped at 2 instances.
+- **No Redis or worker:** `REDIS_URL` is empty, so agent jobs run inside the request and summaries aren't cached.
+- **Images:** tagged with the commit SHA, and only the 3 newest per service are kept.
+- **Secrets:** the database URL and any LLM keys live in Secret Manager, not in plain environment variables.
 
 ## What I'd do next, and what I left out
 
