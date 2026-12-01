@@ -108,16 +108,57 @@ const PROMPT_LOG: PromptEntry[] = [
     prompt:
       'Add model switching and side-by-side comparison of two different models against each other, integrating an Anthropic API key (<ANTHROPIC_API_KEY_REDACTED>, stored only in gitignored .env).',
     outcome:
-      'Integrated Anthropic Claude Sonnet 4.6 & Claude Haiku 4.5 alongside Google Gemini 2.5 Flash and the Deterministic Clinical Engine. Added live model switching on Patient Clinical Summaries and a parallel /compare Model Arena measuring real latency, word count, and clinical groundedness side by side.',
+      'Integrated Anthropic Claude Sonnet 4.6 & Claude Haiku 4.5 alongside Google Gemini 3.5 Flash-Lite / Gemini 3 Flash Preview. Added live model switching on Patient Clinical Summaries and a parallel /compare Model Arena measuring latency, word count, and clinical groundedness side by side.',
     artifacts: [
-      'Anthropic Claude 4.6 + Gemini 2.5 Flash',
+      'Anthropic Claude 4.6 + Gemini 3.5',
       'Model switcher on patient charts',
       '/compare parallel Model Arena',
     ],
+    commit: 'a23f8c8',
+  },
+  {
+    step: 10,
+    title: 'Agent-First CLI Wrapper & AGENTS.md',
+    prompt:
+      'Add a simple CLI wrapping the REST API so AI agents (like Antigravity and Claude Code) can easily operate the app, and add an AGENTS.md guide to the repository.',
+    outcome:
+      'Built the `ascertain` CLI (`backend/app/cli.py`, packaged via hatchling/uv) with `--json` output covering health, patients, summaries, FHIR R4, notes, Prior Auth dispatch `--wait`, X12 EDI, intake parsing, and LLM comparison, plus a comprehensive AGENTS.md contributor and agent operations guide.',
+    artifacts: ['uv run ascertain --json ...', 'AGENTS.md', 'CLI unit tests'],
+    commit: '4ed8dc4',
+  },
+  {
+    step: 11,
+    title: 'Eliminating Silent Fallback in Model Arena',
+    prompt:
+      'Flagged that `clinical-synthesizer-v1` appeared in Model A when Gemini hit a 429 rate limit: never show a deterministic template fallback in Model Arena — surface an explicit error message instead.',
+    outcome:
+      'Switched default Gemini model to `gemini-3.5-flash-lite` (fresh quota), removed the deterministic template from the Arena dropdowns, and changed `/llm/compare` to return explicit `source: "error"` states rendered as clear red alert cards on upstream failure.',
+    artifacts: ['Explicit LLM error states', 'gemini-3.5-flash-lite live'],
+    commit: 'baaacfd',
+  },
+  {
+    step: 12,
+    title: 'Clinical Specificity Rubric & Stress-Test Benchmark Presets',
+    prompt:
+      'Optimize the Model Arena so differences between models are unmistakable, with clear benchmark cases that highlight speed vs. clinical reasoning depth.',
+    outcome:
+      'Fixed a substring groundedness bug exposed by live comparison (Claude wrote "Chronic Kidney Disease (CKD) Stage 3" and was unfairly penalized to 67% — upgraded to token-aware matching for 100%), added a Clinical Specificity rubric (vitals, allergies, clinician citations, care plan), and added 3 one-click clinical stress-test presets.',
+    artifacts: [
+      'Token-aware groundedness',
+      'Clinical Specificity rubric',
+      '3 benchmark presets + Safety Audit task',
+    ],
+    commit: '18edd3c',
   },
 ];
 
 const CAUGHT_BUGS = [
+  {
+    title: 'Naive Substring Groundedness Penalizing Valid Clinical Abbreviations',
+    detector: 'Live Side-by-Side Model Arena Review',
+    detail:
+      'Claude Sonnet 4.6 accurately wrote "Chronic Kidney Disease (CKD) Stage 3" and cited exact vitals and attending doctors, but substring matching scored it 67% because of the inserted "(CKD)". Replaced with token-aware matching plus a dedicated Clinical Specificity rubric.',
+  },
   {
     title: 'Production Rollup Circular Chunk Split',
     detector: 'Playwright E2E against Docker Nginx',
