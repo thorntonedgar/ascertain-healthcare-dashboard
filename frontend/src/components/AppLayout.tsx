@@ -7,6 +7,7 @@ import {
   Moon,
   Network,
   Plus,
+  Scale,
   Search,
   Sun,
   Users,
@@ -21,6 +22,7 @@ const navItems = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/patients', label: 'Patients', icon: Users, end: false },
   { to: '/agents', label: 'AI Agents', icon: Bot, end: false },
+  { to: '/compare', label: 'Model Arena', icon: Scale, end: false },
   { to: '/architecture', label: 'Architecture', icon: Network, end: false },
   { to: '/how-i-built-this', label: 'How I Built This', icon: BookOpen, end: false },
 ];

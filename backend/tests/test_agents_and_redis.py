@@ -129,6 +129,38 @@ async def test_agent_task_enqueue_guardrails_escalation_and_approval(client: Asy
     assert upload_res.json()["source"] == "llm"
     assert upload_res.json()["payer_name"] == "UnitedHealthcare"
 
+    # Model registry & side-by-side LLM comparison endpoint
+    models_res = await client.get("/llm/models")
+    assert models_res.status_code == 200
+    model_ids = {m["id"] for m in models_res.json()}
+    assert "anthropic:claude-sonnet-4-6" in model_ids
+
+    with (
+        patch(
+            "app.services.summary_service._invoke_llm_if_configured",
+            new=AsyncMock(
+                side_effect=[
+                    ("Gemini summary for Sophia Reyes A+ Essential Hypertension", "gemini-2.5-flash"),
+                    ("Claude summary for Sophia Reyes A+ Essential Hypertension", "claude-sonnet-4-6"),
+                ]
+            ),
+        ),
+    ):
+        cmp_res = await client.post(
+            "/llm/compare",
+            json={
+                "patient_id": patient_id,
+                "task_type": "clinical_summary",
+                "model_a": "gemini:gemini-2.5-flash",
+                "model_b": "anthropic:claude-sonnet-4-6",
+            },
+        )
+    assert cmp_res.status_code == 200
+    cmp_body = cmp_res.json()
+    assert cmp_body["model_a"]["model"] == "gemini-2.5-flash"
+    assert cmp_body["model_b"]["model"] == "claude-sonnet-4-6"
+    assert cmp_body["model_a"]["latency_ms"] >= 0
+
 
 async def test_agent_task_completes_cleanly_for_active_patient_with_notes(client: AsyncClient) -> None:
     patient_id = await _create_patient(

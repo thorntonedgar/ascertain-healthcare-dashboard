@@ -13,7 +13,7 @@ export const queryKeys = {
   list: (params: PatientQueryParams) => ['patients', 'list', params] as const,
   detail: (id: string) => ['patients', 'detail', id] as const,
   notes: (id: string) => ['patients', 'notes', id] as const,
-  summary: (id: string) => ['patients', 'summary', id] as const,
+  summary: (id: string, model?: string) => ['patients', 'summary', id, model ?? 'default'] as const,
   agentTasks: (patientId?: string) => ['agents', 'tasks', patientId ?? 'all'] as const,
   telemetry: ['system', 'telemetry'] as const,
 };
@@ -51,10 +51,10 @@ export function usePatientNotes(patientId: string | undefined) {
   });
 }
 
-export function usePatientSummary(patientId: string | undefined) {
+export function usePatientSummary(patientId: string | undefined, model?: string) {
   return useQuery({
-    queryKey: queryKeys.summary(patientId ?? ''),
-    queryFn: () => api.getSummary(patientId!),
+    queryKey: queryKeys.summary(patientId ?? '', model),
+    queryFn: () => api.getSummary(patientId!, model),
     enabled: Boolean(patientId),
     staleTime: 60_000,
   });
@@ -172,5 +172,20 @@ export function useEvalScorecard() {
     queryKey: ['system', 'evals'] as const,
     queryFn: () => api.getEvalScorecard(),
     staleTime: 60_000,
+  });
+}
+
+export function useLlmModels() {
+  return useQuery({
+    queryKey: ['llm', 'models'] as const,
+    queryFn: () => api.listLlmModels(),
+    staleTime: 60_000,
+  });
+}
+
+export function useCompareModels() {
+  return useMutation({
+    mutationFn: (payload: Parameters<typeof api.compareLlmModels>[0]) =>
+      api.compareLlmModels(payload),
   });
 }

@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 
-import { usePatientSummary } from '../hooks/usePatients';
+import { useLlmModels, usePatientSummary } from '../hooks/usePatients';
 import { formatDateTime } from '../lib/format';
 import { ErrorBanner } from './ErrorBanner';
 
@@ -9,7 +10,12 @@ interface PatientSummaryPanelProps {
 }
 
 export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
-  const { data, isLoading, isFetching, isError, error, refetch } = usePatientSummary(patientId);
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const { data: models } = useLlmModels();
+  const { data, isLoading, isFetching, isError, error, refetch } = usePatientSummary(
+    patientId,
+    selectedModel || undefined,
+  );
 
   if (isLoading) {
     return (
@@ -56,15 +62,32 @@ export function PatientSummaryPanel({ patientId }: PatientSummaryPanelProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-          Refresh Summary
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Select LLM model"
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+          >
+            <option value="">Default Model</option>
+            {(models ?? []).map((m) => (
+              <option key={m.id} value={m.id} disabled={!m.available}>
+                {m.label}
+                {!m.available ? ' (key unset)' : ''}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Patient Identifiers Strip */}

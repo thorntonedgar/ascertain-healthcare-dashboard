@@ -36,7 +36,7 @@ async def create_note(
 ) -> NoteResponse:
     """Attach a new clinical note to a patient."""
     note = await patient_service.add_patient_note(db, patient_id, payload)
-    await cache_delete(f"ascertain:summary:{patient_id}")
+    await cache_delete(f"ascertain:summary:{patient_id}*")
     return NoteResponse.model_validate(note)
 
 
@@ -48,7 +48,7 @@ async def delete_note(
 ) -> Response:
     """Delete a clinical note from a patient."""
     await patient_service.delete_patient_note(db, patient_id, note_id)
-    await cache_delete(f"ascertain:summary:{patient_id}")
+    await cache_delete(f"ascertain:summary:{patient_id}*")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -56,10 +56,11 @@ async def delete_note(
 async def get_patient_summary(
     patient_id: str,
     refresh: bool = False,
+    model: str | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> PatientSummaryResponse:
-    """Synthesize a human-readable clinical summary for a patient (Redis-cached)."""
-    cache_key = f"ascertain:summary:{patient_id}"
+    """Synthesize a human-readable clinical summary for a patient (Redis-cached per model)."""
+    cache_key = f"ascertain:summary:{patient_id}:{model or 'default'}"
     if not refresh:
         cached = await cache_get_json(cache_key)
         if cached is not None:
@@ -67,7 +68,7 @@ async def get_patient_summary(
 
     patient = await patient_service.get_patient_or_404(db, patient_id)
     notes = await patient_service.list_patient_notes(db, patient_id)
-    summary = await summary_service.generate_patient_summary(patient, notes)
+    summary = await summary_service.generate_patient_summary(patient, notes, model_id=model)
     await cache_set_json(
         cache_key,
         summary.model_dump(mode="json"),

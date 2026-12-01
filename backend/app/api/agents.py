@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,7 @@ from app.schemas.agent_task import (
     AgentTaskResponse,
     SystemTelemetryResponse,
 )
-from app.services import agent_service, edi_service, patient_service
+from app.services import agent_service, edi_service, patient_service, summary_service
 
 router = APIRouter(tags=["AI Agents & Interoperability"])
 
@@ -169,6 +170,42 @@ async def export_patient_fhir(
     patient = await patient_service.get_patient_or_404(db, patient_id)
     notes = await patient_service.list_patient_notes(db, patient_id)
     return agent_service.build_fhir_r4_bundle(patient, notes)
+
+
+class ModelCompareRequest(BaseModel):
+    """Payload to compare two LLMs side-by-side on the same clinical task."""
+
+    patient_id: str = Field(..., min_length=1, max_length=36)
+    task_type: str = Field(default="clinical_summary", pattern="^(clinical_summary|prior_auth)$")
+    model_a: str = Field(default="gemini:gemini-2.5-flash")
+    model_b: str = Field(default="anthropic:claude-sonnet-4-6")
+    payer_name: str = Field(default="Aetna Commercial")
+    procedure_or_service: str = Field(default="MRI Brain with and without contrast (CPT 70553)")
+
+
+@router.get("/llm/models")
+async def list_llm_models() -> list[dict[str, object]]:
+    """List available LLM providers & models for switching and side-by-side comparison."""
+    return summary_service.list_available_models()
+
+
+@router.post("/llm/compare")
+async def compare_llm_models(
+    payload: ModelCompareRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Run two selected models concurrently on a patient chart and compare latency & groundedness."""
+    patient = await patient_service.get_patient_or_404(db, payload.patient_id)
+    notes = await patient_service.list_patient_notes(db, payload.patient_id)
+    return await summary_service.compare_models_for_patient(
+        patient,
+        notes,
+        task_type=payload.task_type,
+        model_a=payload.model_a,
+        model_b=payload.model_b,
+        payer_name=payload.payer_name,
+        procedure_or_service=payload.procedure_or_service,
+    )
 
 
 @router.get("/system/evals")

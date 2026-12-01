@@ -11,6 +11,7 @@ const PatientsPage = lazy(() => import('./pages/PatientsPage'));
 const PatientDetailPage = lazy(() => import('./pages/PatientDetailPage'));
 const PatientFormPage = lazy(() => import('./pages/PatientFormPage'));
 const AgentsPage = lazy(() => import('./pages/AgentsPage'));
+const ModelComparePage = lazy(() => import('./pages/ModelComparePage'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage'));
 const HowIBuiltThisPage = lazy(() => import('./pages/HowIBuiltThisPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -35,6 +36,7 @@ export function AppRoutes() {
           <Route path="patients/:id" element={<PatientDetailPage />} />
           <Route path="patients/:id/edit" element={<PatientFormPage />} />
           <Route path="agents" element={<AgentsPage />} />
+          <Route path="compare" element={<ModelComparePage />} />
           <Route path="architecture" element={<ArchitecturePage />} />
           <Route path="how-i-built-this" element={<HowIBuiltThisPage />} />
           <Route path="*" element={<NotFoundPage />} />

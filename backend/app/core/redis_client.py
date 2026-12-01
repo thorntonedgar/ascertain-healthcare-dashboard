@@ -61,9 +61,15 @@ async def cache_set_json(key: str, value: dict[str, Any], ttl_seconds: int) -> N
 
 
 async def cache_delete(key: str) -> None:
-    """Invalidate a cached key."""
+    """Invalidate a cached key (or pattern if wildcard '*' is present)."""
     try:
-        await get_redis_client().delete(key)
+        client = get_redis_client()
+        if "*" in key:
+            keys = [k async for k in client.scan_iter(match=key)]
+            if keys:
+                await client.delete(*keys)
+        else:
+            await client.delete(key)
     except Exception as exc:
         logger.debug("Redis cache delete skipped: %s", exc)
 

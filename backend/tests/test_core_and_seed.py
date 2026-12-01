@@ -81,6 +81,12 @@ async def test_http_llm_helpers_mocked() -> None:
         assert text == "OpenAI reply"
         assert model == cfg.openai_model
 
+    mock_resp.json.return_value = {"content": [{"text": "Claude reply"}]}
+    with patch("app.services.summary_service.httpx.AsyncClient", return_value=mock_client):
+        text, model = await summary_service._call_anthropic("prompt", cfg)
+        assert text == "Claude reply"
+        assert model == cfg.anthropic_model
+
 
 async def test_request_logging_middleware_unhandled_exception() -> None:
     """Verify middleware logs and re-raises unhandled exceptions."""

@@ -143,8 +143,9 @@ export const api = {
     );
   },
 
-  getSummary(patientId: string): Promise<PatientSummary> {
-    return request<PatientSummary>(`/patients/${encodeURIComponent(patientId)}/summary`);
+  getSummary(patientId: string, model?: string): Promise<PatientSummary> {
+    const qs = model ? `?model=${encodeURIComponent(model)}` : '';
+    return request<PatientSummary>(`/patients/${encodeURIComponent(patientId)}/summary${qs}`);
   },
 
   assistNote(
@@ -239,5 +240,57 @@ export const api = {
     }[];
   }> {
     return request('/system/evals');
+  },
+
+  listLlmModels(): Promise<
+    {
+      id: string;
+      provider: string;
+      model: string;
+      label: string;
+      available: boolean;
+    }[]
+  > {
+    return request('/llm/models');
+  },
+
+  compareLlmModels(payload: {
+    patient_id: string;
+    task_type: 'clinical_summary' | 'prior_auth';
+    model_a: string;
+    model_b: string;
+    payer_name?: string;
+    procedure_or_service?: string;
+  }): Promise<{
+    patient_id: string;
+    patient_name: string;
+    patient_mrn: string;
+    task_type: string;
+    compared_at: string;
+    model_a: {
+      requested_model: string;
+      provider: string;
+      model: string;
+      source: string;
+      latency_ms: number;
+      word_count: number;
+      groundedness_score: number;
+      output: string;
+    };
+    model_b: {
+      requested_model: string;
+      provider: string;
+      model: string;
+      source: string;
+      latency_ms: number;
+      word_count: number;
+      groundedness_score: number;
+      output: string;
+    };
+  }> {
+    return request('/llm/compare', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };

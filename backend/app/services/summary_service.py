@@ -1,7 +1,10 @@
-"""Clinical summary synthesis and note structuring service (LLM + deterministic fallback)."""
+"""Clinical summary synthesis, multi-model switching, comparison arena, and note structuring."""
 
+import asyncio
 import logging
+import time
 from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 
@@ -10,6 +13,43 @@ from app.models.patient import Patient, PatientNote, PatientStatus
 from app.schemas.patient import NoteAssistResponse, PatientSummaryResponse
 
 logger = logging.getLogger("ascertain.llm")
+
+
+def list_available_models(settings: Settings | None = None) -> list[dict[str, object]]:
+    """Return selectable LLM and deterministic models with live availability flags."""
+    cfg = settings or get_settings()
+    has_gemini = bool(cfg.gemini_api_key)
+    has_anthropic = bool(cfg.anthropic_api_key)
+    return [
+        {
+            "id": f"gemini:{cfg.gemini_model}",
+            "provider": "gemini",
+            "model": cfg.gemini_model,
+            "label": "Gemini 2.5 Flash (Google)",
+            "available": has_gemini,
+        },
+        {
+            "id": "anthropic:claude-sonnet-4-6",
+            "provider": "anthropic",
+            "model": "claude-sonnet-4-6",
+            "label": "Claude Sonnet 4.6 (Anthropic)",
+            "available": has_anthropic,
+        },
+        {
+            "id": "anthropic:claude-haiku-4-5",
+            "provider": "anthropic",
+            "model": "claude-haiku-4-5",
+            "label": "Claude Haiku 4.5 (Anthropic)",
+            "available": has_anthropic,
+        },
+        {
+            "id": "deterministic:clinical-synthesizer-v1",
+            "provider": "deterministic",
+            "model": "clinical-synthesizer-v1",
+            "label": "Deterministic Clinical Engine (Zero-Latency)",
+            "available": True,
+        },
+    ]
 
 
 def _build_risk_flags(patient: Patient, notes: list[PatientNote]) -> list[str]:
@@ -104,9 +144,14 @@ def _build_summary_prompt(patient: Patient, notes: list[PatientNote]) -> str:
     )
 
 
-async def _call_gemini(prompt: str, settings: Settings) -> tuple[str, str]:
+async def _call_gemini(
+    prompt: str,
+    settings: Settings,
+    model_override: str | None = None,
+) -> tuple[str, str]:
     """Call Google Gemini generateContent REST API."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    model_name = model_override or settings.gemini_model
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
     async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
         response = await client.post(
             url,
@@ -119,19 +164,53 @@ async def _call_gemini(prompt: str, settings: Settings) -> tuple[str, str]:
         response.raise_for_status()
         data = response.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        return text, settings.gemini_model
+        return text, model_name
 
 
-async def _call_openai(prompt: str, settings: Settings) -> tuple[str, str]:
+async def _call_anthropic(
+    prompt: str,
+    settings: Settings,
+    model_override: str | None = None,
+) -> tuple[str, str]:
+    """Call Anthropic Messages REST API."""
+    model_name = model_override or settings.anthropic_model
+    async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
+        response = await client.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={
+                "x-api-key": settings.anthropic_api_key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            json={
+                "model": model_name,
+                "max_tokens": 1024,
+                "temperature": 0.2,
+                "system": "You are a concise, accurate clinical documentation assistant.",
+                "messages": [{"role": "user", "content": prompt}],
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+        text = data["content"][0]["text"].strip()
+        return text, model_name
+
+
+async def _call_openai(
+    prompt: str,
+    settings: Settings,
+    model_override: str | None = None,
+) -> tuple[str, str]:
     """Call OpenAI Chat Completions REST API."""
+    model_name = model_override or settings.openai_model
     async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
         response = await client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {settings.openai_api_key}"},
             json={
-                "model": settings.openai_model,
+                "model": model_name,
                 "temperature": 0.2,
-                "max_tokens": 400,
+                "max_tokens": 1024,
                 "messages": [
                     {
                         "role": "system",
@@ -144,27 +223,50 @@ async def _call_openai(prompt: str, settings: Settings) -> tuple[str, str]:
         response.raise_for_status()
         data = response.json()
         text = data["choices"][0]["message"]["content"].strip()
-        return text, settings.openai_model
+        return text, model_name
+
+
+def _parse_model_selector(model_id: str | None) -> tuple[str | None, str | None]:
+    """Parse 'provider:model' selector into (provider, model_name)."""
+    if not model_id or not model_id.strip():
+        return None, None
+    raw = model_id.strip()
+    if ":" in raw:
+        prov, mod = raw.split(":", 1)
+        return prov.lower().strip(), mod.strip()
+    if raw.startswith("claude"):
+        return "anthropic", raw
+    if raw.startswith("gemini"):
+        return "gemini", raw
+    if raw.startswith("gpt"):
+        return "openai", raw
+    if raw.startswith("deterministic") or raw.startswith("clinical-"):
+        return "deterministic", raw
+    return None, raw
 
 
 async def _invoke_llm_if_configured(
     prompt: str,
     settings: Settings,
+    model_id: str | None = None,
 ) -> tuple[str, str] | None:
-    """Attempt configured LLM provider; return (text, model) or None on fallback."""
-    provider = settings.llm_provider.lower()
+    """Attempt configured or selected LLM provider; return (text, model) or None on fallback."""
+    override_provider, override_model = _parse_model_selector(model_id)
+    provider = override_provider or settings.llm_provider.lower()
     if provider == "deterministic":
         return None
 
     try:
         if provider in ("auto", "gemini") and settings.gemini_api_key:
-            return await _call_gemini(prompt, settings)
+            return await _call_gemini(prompt, settings, model_override=override_model)
+        if provider in ("auto", "anthropic") and settings.anthropic_api_key:
+            return await _call_anthropic(prompt, settings, model_override=override_model)
         if provider in ("auto", "openai") and settings.openai_api_key:
-            return await _call_openai(prompt, settings)
+            return await _call_openai(prompt, settings, model_override=override_model)
     except Exception as exc:
         logger.warning(
             "LLM synthesis failed; falling back to deterministic clinical synthesizer",
-            extra={"extra_fields": {"error": str(exc), "provider": provider}},
+            extra={"extra_fields": {"error": str(exc), "provider": provider, "model_id": model_id}},
         )
     return None
 
@@ -173,11 +275,12 @@ async def generate_patient_summary(
     patient: Patient,
     notes: list[PatientNote],
     settings: Settings | None = None,
+    model_id: str | None = None,
 ) -> PatientSummaryResponse:
-    """Synthesize a clinical summary via LLM when configured, with deterministic fallback."""
+    """Synthesize a clinical summary via selected/configured LLM with deterministic fallback."""
     cfg = settings or get_settings()
     prompt = _build_summary_prompt(patient, notes)
-    llm_result = await _invoke_llm_if_configured(prompt, cfg)
+    llm_result = await _invoke_llm_if_configured(prompt, cfg, model_id=model_id)
 
     if llm_result is not None:
         narrative, model_name = llm_result
@@ -211,6 +314,7 @@ async def assist_clinical_note(
     raw_note: str,
     category: str,
     settings: Settings | None = None,
+    model_id: str | None = None,
 ) -> NoteAssistResponse:
     """Structure a rough clinician draft into clean SOAP format (LLM + fallback)."""
     cfg = settings or get_settings()
@@ -222,7 +326,7 @@ async def assist_clinical_note(
         f"Category: {category}\n"
         f"Draft: {raw_note}"
     )
-    llm_result = await _invoke_llm_if_configured(prompt, cfg)
+    llm_result = await _invoke_llm_if_configured(prompt, cfg, model_id=model_id)
     if llm_result is not None:
         text, model_name = llm_result
         return NoteAssistResponse(structured_note=text, source="llm", model=model_name)
@@ -241,3 +345,81 @@ async def assist_clinical_note(
         source="deterministic",
         model="clinical-soap-formatter-v1",
     )
+
+
+def _score_groundedness(output_text: str, patient: Patient) -> float:
+    """Measure % of core patient facts (name, blood type, conditions) faithfully cited."""
+    lowered = output_text.lower()
+    checks = [
+        patient.last_name.lower() in lowered or patient.first_name.lower() in lowered,
+        patient.blood_type.lower() in lowered,
+        *[cond.lower() in lowered for cond in (patient.conditions or [])],
+    ]
+    if not checks:
+        return 1.0
+    return round(sum(int(c) for c in checks) / len(checks), 2)
+
+
+async def compare_models_for_patient(
+    patient: Patient,
+    notes: list[PatientNote],
+    *,
+    task_type: str,
+    model_a: str,
+    model_b: str,
+    payer_name: str = "Aetna Commercial",
+    procedure_or_service: str = "MRI Brain with and without contrast (CPT 70553)",
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Run two selected models concurrently on the same clinical task and compare metrics."""
+    cfg = settings or get_settings()
+
+    if task_type == "prior_auth":
+        prompt = (
+            "You are an Ascertain Health clinical operations AI agent drafting a concise "
+            "X12 278 Prior Authorization medical necessity summary (3 short sections: Clinical "
+            "Justification, Coding & Payer Alignment, Safety & Next Action). Use ONLY chart facts.\n\n"
+            f"Payer: {payer_name}\n"
+            f"Procedure: {procedure_or_service}\n"
+            f"Patient: {patient.full_name} ({patient.mrn}, age {patient.age}, blood type {patient.blood_type}, status {patient.status})\n"
+            f"Conditions: {', '.join(patient.conditions) or 'None'}\n"
+            f"Allergies: {', '.join(patient.allergies) or 'NKDA'}\n"
+            f"Notes: {' | '.join(n.content for n in notes[:4]) or 'No notes on file'}"
+        )
+    else:
+        prompt = _build_summary_prompt(patient, notes)
+
+    async def _run_one(model_selector: str) -> dict[str, object]:
+        t0 = time.perf_counter()
+        llm_res = await _invoke_llm_if_configured(prompt, cfg, model_id=model_selector)
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        if llm_res is not None:
+            output, resolved_model = llm_res
+            source = "llm"
+        else:
+            output = _build_deterministic_narrative(patient, notes)
+            resolved_model = "clinical-synthesizer-v1"
+            source = "deterministic"
+
+        provider, _ = _parse_model_selector(model_selector)
+        return {
+            "requested_model": model_selector,
+            "provider": provider or ("deterministic" if source == "deterministic" else "auto"),
+            "model": resolved_model,
+            "source": source,
+            "latency_ms": latency_ms,
+            "word_count": len(output.split()),
+            "groundedness_score": _score_groundedness(output, patient),
+            "output": output,
+        }
+
+    result_a, result_b = await asyncio.gather(_run_one(model_a), _run_one(model_b))
+    return {
+        "patient_id": patient.id,
+        "patient_name": patient.full_name,
+        "patient_mrn": patient.mrn,
+        "task_type": task_type,
+        "compared_at": datetime.now(UTC).isoformat(),
+        "model_a": result_a,
+        "model_b": result_b,
+    }

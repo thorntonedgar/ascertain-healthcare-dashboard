@@ -100,6 +100,20 @@ const PROMPT_LOG: PromptEntry[] = [
     outcome:
       'Built this page (/how-i-built-this) with full prompt transparency, secret redaction, commit traceability, and a summary of real defects caught by the automated verification stack.',
     artifacts: ['/how-i-built-this', 'Full prompt & commit lineage'],
+    commit: '113d2b4',
+  },
+  {
+    step: 9,
+    title: 'Multi-Model Switching & Head-to-Head Model Comparison Arena',
+    prompt:
+      'Add model switching and side-by-side comparison of two different models against each other, integrating an Anthropic API key (<ANTHROPIC_API_KEY_REDACTED>, stored only in gitignored .env).',
+    outcome:
+      'Integrated Anthropic Claude Sonnet 4.6 & Claude Haiku 4.5 alongside Google Gemini 2.5 Flash and the Deterministic Clinical Engine. Added live model switching on Patient Clinical Summaries and a parallel /compare Model Arena measuring real latency, word count, and clinical groundedness side by side.',
+    artifacts: [
+      'Anthropic Claude 4.6 + Gemini 2.5 Flash',
+      'Model switcher on patient charts',
+      '/compare parallel Model Arena',
+    ],
   },
 ];
 

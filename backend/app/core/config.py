@@ -29,12 +29,14 @@ class Settings(BaseSettings):
     seed_patient_count: int = 120
     auto_migrate: bool = True
 
-    llm_provider: str = "auto"  # auto | gemini | openai | deterministic
+    llm_provider: str = "auto"  # auto | gemini | anthropic | openai | deterministic
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-6"
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
-    llm_timeout_seconds: float = 12.0
+    llm_timeout_seconds: float = 20.0
 
     @property
     def cors_origin_list(self) -> list[str]:

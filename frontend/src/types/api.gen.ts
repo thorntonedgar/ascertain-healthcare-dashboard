@@ -169,7 +169,7 @@ export interface paths {
         };
         /**
          * Get Patient Summary
-         * @description Synthesize a human-readable clinical summary for a patient (Redis-cached).
+         * @description Synthesize a human-readable clinical summary for a patient (Redis-cached per model).
          */
         get: operations["get_patient_summary_patients__patient_id__summary_get"];
         put?: never;
@@ -344,6 +344,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/llm/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Llm Models
+         * @description List available LLM providers & models for switching and side-by-side comparison.
+         */
+        get: operations["list_llm_models_llm_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/llm/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Llm Models
+         * @description Run two selected models concurrently on a patient chart and compare latency & groundedness.
+         */
+        post: operations["compare_llm_models_llm_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/evals": {
         parameters: {
             query?: never;
@@ -492,6 +532,39 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ModelCompareRequest
+         * @description Payload to compare two LLMs side-by-side on the same clinical task.
+         */
+        ModelCompareRequest: {
+            /** Patient Id */
+            patient_id: string;
+            /**
+             * Task Type
+             * @default clinical_summary
+             */
+            task_type: string;
+            /**
+             * Model A
+             * @default gemini:gemini-2.5-flash
+             */
+            model_a: string;
+            /**
+             * Model B
+             * @default anthropic:claude-sonnet-4-6
+             */
+            model_b: string;
+            /**
+             * Payer Name
+             * @default Aetna Commercial
+             */
+            payer_name: string;
+            /**
+             * Procedure Or Service
+             * @default MRI Brain with and without contrast (CPT 70553)
+             */
+            procedure_or_service: string;
         };
         /**
          * NoteAssistRequest
@@ -1183,6 +1256,7 @@ export interface operations {
         parameters: {
             query?: {
                 refresh?: boolean;
+                model?: string | null;
             };
             header?: never;
             path: {
@@ -1473,6 +1547,63 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_llm_models_llm_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    compare_llm_models_llm_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCompareRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

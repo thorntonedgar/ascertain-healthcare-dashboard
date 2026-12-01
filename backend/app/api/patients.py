@@ -82,7 +82,7 @@ async def update_patient(
 ) -> PatientResponse:
     """Update an existing patient record."""
     patient = await patient_service.update_patient(db, patient_id, payload)
-    await cache_delete(f"ascertain:summary:{patient_id}")
+    await cache_delete(f"ascertain:summary:{patient_id}*")
     return patient_service.serialize_patient(patient)
 
 
@@ -93,5 +93,5 @@ async def delete_patient(
 ) -> Response:
     """Delete a patient and cascade-remove associated clinical notes."""
     await patient_service.delete_patient(db, patient_id)
-    await cache_delete(f"ascertain:summary:{patient_id}")
+    await cache_delete(f"ascertain:summary:{patient_id}*")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

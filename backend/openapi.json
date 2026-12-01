@@ -532,7 +532,7 @@
           "Clinical Notes & Summaries"
         ],
         "summary": "Get Patient Summary",
-        "description": "Synthesize a human-readable clinical summary for a patient (Redis-cached).",
+        "description": "Synthesize a human-readable clinical summary for a patient (Redis-cached per model).",
         "operationId": "get_patient_summary_patients__patient_id__summary_get",
         "parameters": [
           {
@@ -552,6 +552,22 @@
               "type": "boolean",
               "default": false,
               "title": "Refresh"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
             }
           }
         ],
@@ -995,6 +1011,77 @@
         }
       }
     },
+    "/llm/models": {
+      "get": {
+        "tags": [
+          "AI Agents & Interoperability"
+        ],
+        "summary": "List Llm Models",
+        "description": "List available LLM providers & models for switching and side-by-side comparison.",
+        "operationId": "list_llm_models_llm_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Llm Models Llm Models Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/llm/compare": {
+      "post": {
+        "tags": [
+          "AI Agents & Interoperability"
+        ],
+        "summary": "Compare Llm Models",
+        "description": "Run two selected models concurrently on a patient chart and compare latency & groundedness.",
+        "operationId": "compare_llm_models_llm_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Compare Llm Models Llm Compare Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/system/evals": {
       "get": {
         "tags": [
@@ -1347,6 +1434,48 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ModelCompareRequest": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Patient Id"
+          },
+          "task_type": {
+            "type": "string",
+            "pattern": "^(clinical_summary|prior_auth)$",
+            "title": "Task Type",
+            "default": "clinical_summary"
+          },
+          "model_a": {
+            "type": "string",
+            "title": "Model A",
+            "default": "gemini:gemini-2.5-flash"
+          },
+          "model_b": {
+            "type": "string",
+            "title": "Model B",
+            "default": "anthropic:claude-sonnet-4-6"
+          },
+          "payer_name": {
+            "type": "string",
+            "title": "Payer Name",
+            "default": "Aetna Commercial"
+          },
+          "procedure_or_service": {
+            "type": "string",
+            "title": "Procedure Or Service",
+            "default": "MRI Brain with and without contrast (CPT 70553)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patient_id"
+        ],
+        "title": "ModelCompareRequest",
+        "description": "Payload to compare two LLMs side-by-side on the same clinical task."
       },
       "NoteAssistRequest": {
         "properties": {

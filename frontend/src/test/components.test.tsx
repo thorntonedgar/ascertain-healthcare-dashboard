@@ -403,4 +403,59 @@ describe('Ascertain Health UI workflows', () => {
     expect(screen.getByText(/Prompt-by-Prompt Build Log/i)).toBeInTheDocument();
     expect(screen.getByText(/Real Defects Caught During Verification/i)).toBeInTheDocument();
   });
+
+  it('renders Multi-Model Comparison Arena and runs head-to-head comparison', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'listLlmModels').mockResolvedValue([
+      {
+        id: 'gemini:gemini-2.5-flash',
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        label: 'Gemini 2.5 Flash (Google)',
+        available: true,
+      },
+      {
+        id: 'anthropic:claude-sonnet-4-6',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        label: 'Claude Sonnet 4.6 (Anthropic)',
+        available: true,
+      },
+    ]);
+    vi.spyOn(api, 'compareLlmModels').mockResolvedValue({
+      patient_id: 'pat-1',
+      patient_name: 'Elena Vance',
+      patient_mrn: 'MRN-10001',
+      task_type: 'clinical_summary',
+      compared_at: '2026-12-01T11:45:00Z',
+      model_a: {
+        requested_model: 'gemini:gemini-2.5-flash',
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        source: 'llm',
+        latency_ms: 420,
+        word_count: 45,
+        groundedness_score: 1.0,
+        output: 'Gemini summary output.',
+      },
+      model_b: {
+        requested_model: 'anthropic:claude-sonnet-4-6',
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-6',
+        source: 'llm',
+        latency_ms: 680,
+        word_count: 52,
+        groundedness_score: 1.0,
+        output: 'Claude summary output.',
+      },
+    });
+
+    renderWithProviders(<AppRoutes />, ['/compare']);
+    expect(
+      await screen.findByRole('heading', { name: /multi-model comparison arena/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /run side-by-side comparison/i }));
+    expect(await screen.findByText('Gemini summary output.')).toBeInTheDocument();
+    expect(screen.getByText('Claude summary output.')).toBeInTheDocument();
+  });
 });
