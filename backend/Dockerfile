@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.6.14 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 \
@@ -15,7 +15,7 @@ COPY alembic ./alembic
 COPY alembic.ini ./
 COPY evals ./evals
 
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 RUN groupadd --gid 10001 appuser && \
     useradd --uid 10001 --gid appuser --shell /usr/sbin/nologin --create-home appuser
