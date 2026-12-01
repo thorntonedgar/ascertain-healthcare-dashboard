@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     llm_provider: str = "auto"  # auto | gemini | anthropic | openai | deterministic
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-6"
     openai_api_key: str = ""

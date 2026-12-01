@@ -22,10 +22,17 @@ def list_available_models(settings: Settings | None = None) -> list[dict[str, ob
     has_anthropic = bool(cfg.anthropic_api_key)
     return [
         {
-            "id": f"gemini:{cfg.gemini_model}",
+            "id": "gemini:gemini-3.5-flash-lite",
             "provider": "gemini",
-            "model": cfg.gemini_model,
-            "label": "Gemini 2.5 Flash (Google)",
+            "model": "gemini-3.5-flash-lite",
+            "label": "Gemini 3.5 Flash-Lite (Google)",
+            "available": has_gemini,
+        },
+        {
+            "id": "gemini:gemini-3-flash-preview",
+            "provider": "gemini",
+            "model": "gemini-3-flash-preview",
+            "label": "Gemini 3 Flash Preview (Google)",
             "available": has_gemini,
         },
         {
@@ -46,7 +53,7 @@ def list_available_models(settings: Settings | None = None) -> list[dict[str, ob
             "id": "deterministic:clinical-synthesizer-v1",
             "provider": "deterministic",
             "model": "clinical-synthesizer-v1",
-            "label": "Deterministic Clinical Engine (Zero-Latency)",
+            "label": "Template Fallback (No LLM)",
             "available": True,
         },
     ]
@@ -391,7 +398,28 @@ async def compare_models_for_patient(
 
     async def _run_one(model_selector: str) -> dict[str, object]:
         t0 = time.perf_counter()
-        llm_res = await _invoke_llm_if_configured(prompt, cfg, model_id=model_selector)
+        provider, override_model = _parse_model_selector(model_selector)
+        fallback_reason: str | None = None
+        llm_res: tuple[str, str] | None = None
+
+        if provider != "deterministic":
+            try:
+                if provider == "gemini" and cfg.gemini_api_key:
+                    llm_res = await _call_gemini(prompt, cfg, model_override=override_model)
+                elif provider == "anthropic" and cfg.anthropic_api_key:
+                    llm_res = await _call_anthropic(prompt, cfg, model_override=override_model)
+                elif provider == "openai" and cfg.openai_api_key:
+                    llm_res = await _call_openai(prompt, cfg, model_override=override_model)
+                else:
+                    llm_res = await _invoke_llm_if_configured(prompt, cfg, model_id=model_selector)
+            except httpx.HTTPStatusError as exc:
+                fallback_reason = (
+                    f"{model_selector} returned HTTP {exc.response.status_code} "
+                    "(rate limit or quota exceeded) — fell back to template engine."
+                )
+            except Exception as exc:
+                fallback_reason = f"{model_selector} failed ({exc}) — fell back to template engine."
+
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if llm_res is not None:
             output, resolved_model = llm_res
@@ -401,12 +429,12 @@ async def compare_models_for_patient(
             resolved_model = "clinical-synthesizer-v1"
             source = "deterministic"
 
-        provider, _ = _parse_model_selector(model_selector)
         return {
             "requested_model": model_selector,
             "provider": provider or ("deterministic" if source == "deterministic" else "auto"),
             "model": resolved_model,
             "source": source,
+            "fallback_reason": fallback_reason,
             "latency_ms": latency_ms,
             "word_count": len(output.split()),
             "groundedness_score": _score_groundedness(output, patient),

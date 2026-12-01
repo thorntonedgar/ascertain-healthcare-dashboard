@@ -18,7 +18,7 @@ export default function ModelComparePage() {
   const patients = patientsData?.items ?? [];
   const [patientId, setPatientId] = useState('');
   const [taskType, setTaskType] = useState<'clinical_summary' | 'prior_auth'>('clinical_summary');
-  const [modelA, setModelA] = useState('gemini:gemini-2.5-flash');
+  const [modelA, setModelA] = useState('gemini:gemini-3.5-flash-lite');
   const [modelB, setModelB] = useState('anthropic:claude-sonnet-4-6');
   const [payerName, setPayerName] = useState('BlueCross BlueShield');
   const [procedure, setProcedure] = useState('MRI Brain with and without contrast (CPT 70553)');
@@ -279,6 +279,15 @@ export default function ModelComparePage() {
                     </span>
                   </div>
                 </div>
+
+                {data.fallback_reason && (
+                  <div
+                    role="alert"
+                    className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"
+                  >
+                    {data.fallback_reason}
+                  </div>
+                )}
 
                 <div className="mt-4 flex-1 whitespace-pre-line text-sm leading-relaxed text-[var(--ink-primary)]">
                   {data.output}

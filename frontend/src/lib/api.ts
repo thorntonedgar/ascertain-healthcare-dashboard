@@ -272,6 +272,7 @@ export const api = {
       provider: string;
       model: string;
       source: string;
+      fallback_reason?: string | null;
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
@@ -282,6 +283,7 @@ export const api = {
       provider: string;
       model: string;
       source: string;
+      fallback_reason?: string | null;
       latency_ms: number;
       word_count: number;
       groundedness_score: number;
