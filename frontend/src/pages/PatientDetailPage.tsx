@@ -1,0 +1,168 @@
+import { ArrowLeft, Calendar, Mail, MapPin, Pencil, Phone, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import { ErrorBanner } from '../components/ErrorBanner';
+import { PatientNotesPanel } from '../components/PatientNotesPanel';
+import { PatientSummaryPanel } from '../components/PatientSummaryPanel';
+import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../context/ToastContext';
+import { useDeletePatient, usePatient } from '../hooks/usePatients';
+import { formatDate } from '../lib/format';
+
+export default function PatientDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { pushToast } = useToast();
+  const { data: patient, isLoading, isError, error, refetch } = usePatient(id);
+  const deletePatient = useDeletePatient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleDelete = async () => {
+    if (!id) return;
+    try {
+      await deletePatient.mutateAsync(id);
+      pushToast('Patient record permanently deleted.', 'info');
+      navigate('/patients', { replace: true });
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Unable to delete patient.', 'error');
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-8 w-64 animate-pulse rounded bg-[var(--surface-subtle)]" />
+        <div className="h-36 animate-pulse rounded-xl bg-[var(--surface-subtle)]" />
+        <div className="h-64 animate-pulse rounded-xl bg-[var(--surface-subtle)]" />
+      </div>
+    );
+  }
+
+  if (isError || !patient) {
+    return (
+      <div className="space-y-4">
+        <Link
+          to="/patients"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Patient Roster
+        </Link>
+        <ErrorBanner
+          title="Patient record not found"
+          message={error instanceof Error ? error.message : 'Unable to load this patient chart.'}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/patients"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Patient Roster
+      </Link>
+
+      {/* Patient Chart Header */}
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+                {patient.full_name}
+              </h1>
+              <StatusBadge status={patient.status} />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)] tabular-nums">
+              <span className="font-mono font-medium text-[var(--ink-secondary)]">
+                {patient.mrn}
+              </span>
+              <span>
+                DOB {formatDate(patient.date_of_birth)} ({patient.age}y)
+              </span>
+              <span className="font-mono">Blood Type: {patient.blood_type}</span>
+              <span>Last visit: {formatDate(patient.last_visit)}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/patients/${patient.id}/edit`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Patient
+            </Link>
+
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 dark:border-rose-800 dark:bg-rose-950/70">
+                <span className="text-xs font-medium text-rose-800 dark:text-rose-200">
+                  Confirm delete?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  disabled={deletePatient.isPending}
+                  className="rounded bg-rose-600 px-2 py-1 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {deletePatient.isPending ? 'Deleting...' : 'Yes, Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:bg-white/60 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Contact Bar */}
+        <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--ink-secondary)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex items-center gap-2">
+            <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+            <span className="truncate">{patient.email}</span>
+          </div>
+          <div className="flex items-center gap-2 tabular-nums">
+            <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+            <span>{patient.phone}</span>
+          </div>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+            <span className="truncate">{patient.address}</span>
+          </div>
+          <div className="hidden items-center gap-2">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+            <span>{formatDate(patient.date_of_birth)}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Clinical Workspace Grid */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-5">
+          <PatientSummaryPanel patientId={patient.id} />
+        </div>
+        <div className="xl:col-span-7">
+          <PatientNotesPanel patientId={patient.id} />
+        </div>
+      </div>
+    </div>
+  );
+}

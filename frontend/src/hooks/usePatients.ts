@@ -1,0 +1,117 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, type PatientQueryParams } from '../lib/api';
+import type { NoteCategory, NoteCreatePayload, PatientFormPayload } from '../types/patient';
+
+export const queryKeys = {
+  stats: ['patients', 'stats'] as const,
+  list: (params: PatientQueryParams) => ['patients', 'list', params] as const,
+  detail: (id: string) => ['patients', 'detail', id] as const,
+  notes: (id: string) => ['patients', 'notes', id] as const,
+  summary: (id: string) => ['patients', 'summary', id] as const,
+};
+
+export function usePatientStats() {
+  return useQuery({
+    queryKey: queryKeys.stats,
+    queryFn: () => api.getStats(),
+    staleTime: 30_000,
+  });
+}
+
+export function usePatientsList(params: PatientQueryParams) {
+  return useQuery({
+    queryKey: queryKeys.list(params),
+    queryFn: () => api.listPatients(params),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+}
+
+export function usePatient(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.detail(id ?? ''),
+    queryFn: () => api.getPatient(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function usePatientNotes(patientId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.notes(patientId ?? ''),
+    queryFn: () => api.listNotes(patientId!),
+    enabled: Boolean(patientId),
+  });
+}
+
+export function usePatientSummary(patientId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.summary(patientId ?? ''),
+    queryFn: () => api.getSummary(patientId!),
+    enabled: Boolean(patientId),
+    staleTime: 60_000,
+  });
+}
+
+export function useCreatePatient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PatientFormPayload) => api.createPatient(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['patients'] });
+    },
+  });
+}
+
+export function useUpdatePatient(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PatientFormPayload) => api.updatePatient(id, payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['patients'] });
+    },
+  });
+}
+
+export function useDeletePatient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deletePatient(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['patients'] });
+    },
+  });
+}
+
+export function useAddNote(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: NoteCreatePayload) => api.addNote(patientId, payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.notes(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.stats });
+    },
+  });
+}
+
+export function useDeleteNote(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (noteId: string) => api.deleteNote(patientId, noteId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.notes(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.summary(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.stats });
+    },
+  });
+}
+
+export function useAssistNote(patientId: string) {
+  return useMutation({
+    mutationFn: ({ rawNote, category }: { rawNote: string; category: NoteCategory }) =>
+      api.assistNote(patientId, rawNote, category),
+  });
+}

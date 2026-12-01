@@ -1,0 +1,153 @@
+import type {
+  ApiErrorDetail,
+  ApiErrorEnvelope,
+  ClinicalNote,
+  NoteAssistResponse,
+  NoteCategory,
+  NoteCreatePayload,
+  Patient,
+  PatientFormPayload,
+  PatientListResponse,
+  PatientStats,
+  PatientSummary,
+} from '../types/patient';
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: ApiErrorDetail[];
+
+  constructor(message: string, status: number, code = 'request_error', details: ApiErrorDetail[] = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+      ...init,
+    });
+  } catch {
+    throw new ApiError(
+      'Unable to reach the clinical API server. Please check your network connection and retry.',
+      0,
+      'network_error',
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+  const body = isJson ? ((await response.json()) as unknown) : null;
+
+  if (!response.ok) {
+    const envelope = body as ApiErrorEnvelope | null;
+    const message =
+      envelope?.error?.message || `Request failed with status ${response.status}.`;
+    const code = envelope?.error?.code || 'http_error';
+    const details = envelope?.error?.details || [];
+    throw new ApiError(message, response.status, code, details);
+  }
+
+  return body as T;
+}
+
+export interface PatientQueryParams {
+  page?: number;
+  page_size?: number;
+  q?: string;
+  status?: string;
+  blood_type?: string;
+  sort_by?: string;
+  sort_dir?: 'asc' | 'desc';
+}
+
+export const api = {
+  getStats(): Promise<PatientStats> {
+    return request<PatientStats>('/patients/stats');
+  },
+
+  listPatients(params: PatientQueryParams = {}): Promise<PatientListResponse> {
+    const search = new URLSearchParams();
+    if (params.page) search.set('page', String(params.page));
+    if (params.page_size) search.set('page_size', String(params.page_size));
+    if (params.q && params.q.trim()) search.set('q', params.q.trim());
+    if (params.status) search.set('status', params.status);
+    if (params.blood_type) search.set('blood_type', params.blood_type);
+    if (params.sort_by) search.set('sort_by', params.sort_by);
+    if (params.sort_dir) search.set('sort_dir', params.sort_dir);
+    const qs = search.toString();
+    return request<PatientListResponse>(`/patients${qs ? `?${qs}` : ''}`);
+  },
+
+  getPatient(id: string): Promise<Patient> {
+    return request<Patient>(`/patients/${encodeURIComponent(id)}`);
+  },
+
+  createPatient(payload: PatientFormPayload): Promise<Patient> {
+    return request<Patient>('/patients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updatePatient(id: string, payload: PatientFormPayload): Promise<Patient> {
+    return request<Patient>(`/patients/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deletePatient(id: string): Promise<void> {
+    return request<void>(`/patients/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  listNotes(patientId: string): Promise<ClinicalNote[]> {
+    return request<ClinicalNote[]>(`/patients/${encodeURIComponent(patientId)}/notes`);
+  },
+
+  addNote(patientId: string, payload: NoteCreatePayload): Promise<ClinicalNote> {
+    return request<ClinicalNote>(`/patients/${encodeURIComponent(patientId)}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteNote(patientId: string, noteId: string): Promise<void> {
+    return request<void>(
+      `/patients/${encodeURIComponent(patientId)}/notes/${encodeURIComponent(noteId)}`,
+      { method: 'DELETE' },
+    );
+  },
+
+  getSummary(patientId: string): Promise<PatientSummary> {
+    return request<PatientSummary>(`/patients/${encodeURIComponent(patientId)}/summary`);
+  },
+
+  assistNote(
+    patientId: string,
+    rawNote: string,
+    category: NoteCategory,
+  ): Promise<NoteAssistResponse> {
+    return request<NoteAssistResponse>(`/patients/${encodeURIComponent(patientId)}/notes/assist`, {
+      method: 'POST',
+      body: JSON.stringify({ raw_note: rawNote, category }),
+    });
+  },
+};

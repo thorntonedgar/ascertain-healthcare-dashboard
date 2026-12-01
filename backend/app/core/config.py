@@ -1,0 +1,44 @@
+"""Application settings loaded from environment variables."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed application configuration."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Ascertain Health API"
+    app_version: str = "1.0.0"
+    app_env: str = "development"
+    log_level: str = "INFO"
+
+    database_url: str = "postgresql+asyncpg://ascertain:ascertain_dev_password@localhost:5432/ascertain_health"
+    cors_origins: str = "http://localhost:5173,http://localhost:3000,http://localhost:8080"
+
+    seed_patient_count: int = 120
+    auto_migrate: bool = True
+
+    llm_provider: str = "auto"  # auto | gemini | openai | deterministic
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    llm_timeout_seconds: float = 12.0
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated CORS origins."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached settings instance."""
+    return Settings()
