@@ -46,7 +46,6 @@ export interface PatientFormPayload {
   status: PatientStatus;
   allergies: string[];
   conditions: string[];
-  last_visit?: string | null;
   version?: number;
 }
 
@@ -57,6 +56,8 @@ export interface ClinicalNote {
   category: NoteCategory;
   content: string;
   note_timestamp: string;
+  /** True when this note records a visit; the patient's last_visit is the newest of these. */
+  is_encounter: boolean;
   created_at: string;
 }
 

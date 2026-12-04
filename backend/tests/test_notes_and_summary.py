@@ -203,4 +203,4 @@ async def test_note_rejects_future_encounter_time(client: AsyncClient) -> None:
     assert res.status_code == 422
     assert "future" in res.json()["error"]["details"][0]["message"]
     patient = (await client.get(f"/patients/{pid}")).json()
-    assert patient["last_visit"] < future
+    assert patient["last_visit"] is None

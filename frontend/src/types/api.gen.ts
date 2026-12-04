@@ -650,6 +650,8 @@ export interface components {
              * Format: date-time
              */
             note_timestamp: string;
+            /** Is Encounter */
+            is_encounter: boolean;
             /**
              * Created At
              * Format: date-time
@@ -687,8 +689,6 @@ export interface components {
             allergies?: string[];
             /** Conditions */
             conditions?: string[];
-            /** Last Visit */
-            last_visit?: string | null;
             /** Mrn */
             mrn?: string | null;
         };
@@ -872,8 +872,6 @@ export interface components {
             allergies?: string[];
             /** Conditions */
             conditions?: string[];
-            /** Last Visit */
-            last_visit?: string | null;
             /** Version */
             version: number;
         };

@@ -170,7 +170,8 @@ async def create_patient(db: AsyncSession, payload: PatientCreate) -> Patient:
         status=payload.status.value,
         allergies=payload.allergies,
         conditions=payload.conditions,
-        last_visit=payload.last_visit or now,
+        # A new record isn't a visit; last_visit stays empty until a visit note arrives.
+        last_visit=None,
         version=1,
         created_at=now,
         updated_at=now,
@@ -210,7 +211,6 @@ async def update_patient(
             status=payload.status.value,
             allergies=payload.allergies,
             conditions=payload.conditions,
-            last_visit=payload.last_visit,
             version=Patient.version + 1,
             updated_at=now,
         )
@@ -255,39 +255,28 @@ async def add_patient_note(
     patient_id: str,
     payload: NoteCreate,
 ) -> PatientNote:
-    """Attach a new clinical note to a patient and refresh last_visit if newer."""
-    patient = await get_patient_or_404(db, patient_id)
-    note_ts = payload.resolved_timestamp()
+    """Attach a new clinical note to a patient and refresh last_visit."""
+    await _lock_patient_or_404(db, patient_id)
     note = PatientNote(
-        patient_id=patient.id,
+        patient_id=patient_id,
         author=payload.author,
         category=payload.category.value,
         content=payload.content,
-        note_timestamp=note_ts,
+        note_timestamp=payload.resolved_timestamp(),
+        is_encounter=payload.records_visit(),
         created_at=datetime.now(UTC),
     )
     db.add(note)
-
-    # Update patient last_visit if this note is more recent
-    current_last = patient.last_visit
-    if current_last is None:
-        patient.last_visit = note_ts
-    else:
-        comparable_last = (
-            current_last.replace(tzinfo=UTC) if current_last.tzinfo is None else current_last.astimezone(UTC)
-        )
-        if note_ts > comparable_last:
-            patient.last_visit = note_ts
-
-    patient.updated_at = datetime.now(UTC)
+    await db.flush()
+    await refresh_last_visit(db, patient_id)
     await db.commit()
     await db.refresh(note)
     return note
 
 
 async def delete_patient_note(db: AsyncSession, patient_id: str, note_id: str) -> None:
-    """Delete a specific note belonging to a patient."""
-    await get_patient_or_404(db, patient_id)
+    """Delete a specific note belonging to a patient and refresh last_visit."""
+    await _lock_patient_or_404(db, patient_id)
     result = await db.execute(
         select(PatientNote).where(
             PatientNote.id == note_id,
@@ -298,7 +287,41 @@ async def delete_patient_note(db: AsyncSession, patient_id: str, note_id: str) -
     if note is None:
         raise NotFoundError("Note", note_id)
     await db.delete(note)
+    await db.flush()
+    await refresh_last_visit(db, patient_id)
     await db.commit()
+
+
+async def _lock_patient_or_404(db: AsyncSession, patient_id: str) -> None:
+    """Lock the patient row for the rest of the transaction (Postgres; SQLite ignores it).
+
+    Note writes for one patient then run one after another, so each refresh_last_visit
+    sees every note committed before it and two concurrent writers can't each compute
+    a last_visit that misses the other's note.
+    """
+    found = await db.execute(select(Patient.id).where(Patient.id == patient_id).with_for_update())
+    if found.scalar_one_or_none() is None:
+        raise NotFoundError("Patient", patient_id)
+
+
+async def refresh_last_visit(db: AsyncSession, patient_id: str) -> None:
+    """Set last_visit to the newest encounter note's time, or NULL if there is none.
+
+    last_visit is derived data: this is the only code that writes it after a patient
+    exists, and the patient update endpoint doesn't accept it. That is why it doesn't
+    bump `version` either; no client ever sends it back.
+    """
+    latest_visit = (
+        select(func.max(PatientNote.note_timestamp))
+        .where(PatientNote.patient_id == patient_id, PatientNote.is_encounter.is_(True))
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(Patient)
+        .where(Patient.id == patient_id)
+        .values(last_visit=latest_visit, updated_at=datetime.now(UTC))
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def get_dashboard_stats(db: AsyncSession) -> PatientStatsResponse:

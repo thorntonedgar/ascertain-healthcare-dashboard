@@ -4,7 +4,8 @@ import enum
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -41,6 +42,13 @@ class NoteCategory(enum.StrEnum):
     LAB = "lab"
     MEDICATION = "medication"
     DISCHARGE = "discharge"
+
+
+# Note categories that record the patient being seen. Lab results and medication
+# changes are often charted without a visit, so they never count as one.
+VISIT_CATEGORIES: frozenset[str] = frozenset(
+    {NoteCategory.PROGRESS.value, NoteCategory.CONSULTATION.value, NoteCategory.DISCHARGE.value}
+)
 
 
 def age_on(date_of_birth: date, today: date) -> int:
@@ -158,6 +166,14 @@ class PatientNote(Base):
         DateTime(timezone=True),
         nullable=False,
         default=utc_now,
+    )
+    # True when this note records a visit: the clinician gave an encounter time and
+    # the category is in VISIT_CATEGORIES. Patient.last_visit is the latest of these.
+    is_encounter: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=sa_false(),
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models.patient import BloodType, NoteCategory, PatientStatus
+from app.models.patient import VISIT_CATEGORIES, BloodType, NoteCategory, PatientStatus
 
 
 def _clean_string_list(values: list[str]) -> list[str]:
@@ -33,7 +33,9 @@ class PatientBase(BaseModel):
     status: PatientStatus = PatientStatus.ACTIVE
     allergies: list[str] = Field(default_factory=list)
     conditions: list[str] = Field(default_factory=list)
-    last_visit: datetime | None = None
+    # No last_visit here: the server works it out from the notes (see
+    # patient_service.refresh_last_visit), so a client can't set it or write back a
+    # stale copy.
 
     @field_validator("first_name", "last_name", "phone", "address")
     @classmethod
@@ -177,6 +179,14 @@ class NoteCreate(BaseModel):
             raise ValueError("Encounter time can't be in the future.")
         return value
 
+    def records_visit(self) -> bool:
+        """A note is a visit only if it has an encounter time and a visit category.
+
+        A blank encounter time means the note was written outside a visit (a phone
+        call, late charting, an admin note), so it must not move the last visit.
+        """
+        return self.note_timestamp is not None and self.category.value in VISIT_CATEGORIES
+
     def resolved_timestamp(self) -> datetime:
         """Return provided timestamp (UTC-normalized) or current UTC time."""
         if self.note_timestamp is None:
@@ -197,6 +207,7 @@ class NoteResponse(BaseModel):
     category: str
     content: str
     note_timestamp: datetime
+    is_encounter: bool
     created_at: datetime
 
 

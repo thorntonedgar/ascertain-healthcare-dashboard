@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T19:27:31.560332+00:00",
+  "generated_at": "2026-12-04T21:04:36.033807+00:00",
   "mode": "deterministic_ci",
   "scope": "Escalation and coding checks test the deterministic rules in agent_service.py; no LLM is involved. The summary check runs on the LLM output only in live_llm mode; in deterministic_ci mode it checks the template summary.",
   "total_cases": 19,

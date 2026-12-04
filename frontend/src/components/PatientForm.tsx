@@ -153,7 +153,8 @@ export function PatientForm({
       allergies,
       conditions,
       ...(values.mrn?.trim() ? { mrn: values.mrn.trim() } : {}),
-      ...(baseline ? { version: baseline.version, last_visit: baseline.last_visit } : {}),
+      // last_visit is not sent: the server derives it from visit notes.
+      ...(baseline ? { version: baseline.version } : {}),
     };
 
     try {

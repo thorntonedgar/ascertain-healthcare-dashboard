@@ -17,6 +17,12 @@ const CATEGORIES: NoteCategory[] = ['progress', 'consultation', 'lab', 'medicati
 const ALL = 'all';
 
 /** Local "YYYY-MM-DDTHH:mm" for the datetime-local max, so future times can't be picked. */
+const VISIT_CATEGORIES: ReadonlySet<NoteCategory> = new Set([
+  'progress',
+  'consultation',
+  'discharge',
+]);
+
 function nowForDateTimeInput(): string {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
@@ -37,7 +43,12 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
   const [content, setContent] = useState('');
   const [author, setAuthor] = useState('Attending Clinician');
   const [category, setCategory] = useState<NoteCategory>('progress');
-  const [timestamp, setTimestamp] = useState('');
+  // Prefilled with "now" so the usual case, writing up a visit straight away, records
+  // a visit. Clearing it means the note was written outside a visit.
+  const [timestamp, setTimestamp] = useState(nowForDateTimeInput);
+  // Until the clinician touches the field, send the time of saving rather than the
+  // time the panel opened.
+  const [timestampEdited, setTimestampEdited] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
@@ -63,10 +74,15 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
         content: trimmed,
         author: author.trim() || 'Attending Clinician',
         category,
-        timestamp: timestamp ? new Date(timestamp).toISOString() : undefined,
+        timestamp: !timestampEdited
+          ? new Date().toISOString()
+          : timestamp
+            ? new Date(timestamp).toISOString()
+            : undefined,
       });
       setContent('');
-      setTimestamp('');
+      setTimestamp(nowForDateTimeInput());
+      setTimestampEdited(false);
       setDraftBeforeSoap(null);
       pushToast('Clinical note added to patient record.', 'success');
     } catch (err) {
@@ -182,16 +198,27 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
 
           <div className="space-y-1.5">
             <Label htmlFor="note-timestamp" className="text-xs text-[var(--ink-secondary)]">
-              Encounter Time (optional)
+              Encounter Time
             </Label>
             <Input
               id="note-timestamp"
               type="datetime-local"
               value={timestamp}
               max={nowForDateTimeInput()}
-              onChange={(e) => setTimestamp(e.target.value)}
+              onChange={(e) => {
+                setTimestamp(e.target.value);
+                setTimestampEdited(true);
+              }}
+              aria-describedby="note-timestamp-hint"
               className="bg-[var(--surface-card)]"
             />
+            <p id="note-timestamp-hint" className="text-xs text-[var(--ink-muted)]">
+              {!VISIT_CATEGORIES.has(category)
+                ? "Lab and medication notes don't count as visits."
+                : timestamp
+                  ? 'Counts as a visit. Clear it for notes written outside a visit.'
+                  : "No encounter time: this note won't change the last visit."}
+            </p>
           </div>
         </div>
 
@@ -276,6 +303,11 @@ export function PatientNotesPanel({ patientId }: PatientNotesPanelProps) {
                     <span className="rounded bg-[var(--surface-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)]">
                       {formatCategoryLabel(note.category)}
                     </span>
+                    {note.is_encounter && (
+                      <span className="rounded bg-teal-50 px-2 py-0.5 font-medium text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+                        Visit
+                      </span>
+                    )}
                     <span className="font-medium text-[var(--ink-secondary)]">{note.author}</span>
                     <span className="font-mono text-[var(--ink-muted)] tabular-nums">
                       {formatDateTime(note.note_timestamp)}

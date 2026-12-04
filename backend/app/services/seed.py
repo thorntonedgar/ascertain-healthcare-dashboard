@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.patient import (
+    VISIT_CATEGORIES,
     BloodType,
     NoteCategory,
     Patient,
@@ -267,6 +268,11 @@ async def seed_database_if_empty(db: AsyncSession, count: int = 120) -> int:
         for n_idx in range(num_notes):
             category, template = rng.choice(NOTE_TEMPLATES)
             note_ts = last_visit - timedelta(days=n_idx * rng.randint(7, 35))
+            if n_idx == 0 and category.value not in VISIT_CATEGORIES:
+                # The newest note is the visit that set last_visit, so it must be a
+                # visit-type note. Swap without another rng call so every later
+                # patient and note seeds exactly as before.
+                category, template = NOTE_TEMPLATES[0]
             condition_context = (
                 f" Monitoring {conditions[0]}." if conditions else " Routine preventive wellness check."
             )
@@ -276,6 +282,7 @@ async def seed_database_if_empty(db: AsyncSession, count: int = 120) -> int:
                     category=category.value,
                     content=f"{template}{condition_context}",
                     note_timestamp=note_ts,
+                    is_encounter=category.value in VISIT_CATEGORIES,
                     created_at=note_ts,
                 )
             )
