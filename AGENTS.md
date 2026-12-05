@@ -80,7 +80,8 @@ cd e2e && BASE_URL=http://localhost:3000 npx playwright test
 2. **Optimistic Concurrency**: Patient updates use monotonic integer `version` locking; the check lives in the `UPDATE ... WHERE version = :v` statement, never in Python, and stale updates MUST return `409 Conflict`. `formal/PatientWorkflow.tla` models this design; it does not check the code itself.
 3. **Referential Integrity**: Deleting a patient cascades to `patient_notes` and `agent_tasks` (`NoOrphanedNotes` invariant).
 4. **Clinical Safety Guardrails**: Critical patients, allergy conflicts (iodinated contrast for CT, gadolinium for MRI, unnamed "contrast" for either), missing conditions, and any condition or service the code lookup cannot map MUST escalate to a human. Never emit a placeholder ICD-10 or CPT code. `backend/evals/run_evals.py` holds regression cases for these rules; it tests the rules, not an LLM.
-5. **Toolchain Standards**:
+5. **Derived Fields Stay Server-Owned**: `patients.last_visit` is the newest note with `is_encounter = true` (an encounter time and a progress, consultation or discharge category). Only `patient_service.refresh_last_visit` writes it, after every note add or delete; create and update payloads must not accept it, so a stale client copy can't write it back.
+6. **Toolchain Standards**:
    - Python: `uv` + `ruff` + `ty` + `mypy --strict` + `pytest`
    - TypeScript: `Biome` (`biome check`) + `tsc --noEmit` + `Vitest` + `Vite 8`
    - Formal Verification: `everystate` (exhaustive model check + `everystate conform` trace check)

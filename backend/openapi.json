@@ -1643,6 +1643,10 @@
             "format": "date-time",
             "title": "Note Timestamp"
           },
+          "is_encounter": {
+            "type": "boolean",
+            "title": "Is Encounter"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -1657,6 +1661,7 @@
           "category",
           "content",
           "note_timestamp",
+          "is_encounter",
           "created_at"
         ],
         "title": "NoteResponse",
@@ -1719,18 +1724,6 @@
             },
             "type": "array",
             "title": "Conditions"
-          },
-          "last_visit": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Visit"
           },
           "mrn": {
             "anyOf": [
@@ -2158,18 +2151,6 @@
             },
             "type": "array",
             "title": "Conditions"
-          },
-          "last_visit": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Visit"
           },
           "version": {
             "type": "integer",

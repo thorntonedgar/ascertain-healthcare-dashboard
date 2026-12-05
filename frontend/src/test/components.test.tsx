@@ -47,6 +47,7 @@ const sampleNote: ClinicalNote = {
   category: 'progress',
   content: 'Patient responding well to antihypertensive regimen.',
   note_timestamp: '2026-11-28T10:00:00Z',
+  is_encounter: true,
   created_at: '2026-11-28T10:00:00Z',
 };
 
@@ -163,6 +164,34 @@ describe('Ascertain Health UI workflows', () => {
     await user.click(screen.getByRole('button', { name: /reset filters/i }));
   });
 
+  it('sends no encounter time, so no visit, when the clinician clears the field', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'addNote').mockResolvedValue({
+      ...sampleNote,
+      id: 'note-3',
+      is_encounter: false,
+    });
+
+    renderWithProviders(<AppRoutes />, ['/patients/pat-1']);
+    const time = await screen.findByLabelText(/encounter time/i);
+    expect(time).not.toHaveValue('');
+    expect(screen.getByText(/counts as a visit/i)).toBeInTheDocument();
+    // The note already on file is a visit and is tagged as one.
+    expect(await screen.findByText('Visit')).toBeInTheDocument();
+
+    await user.clear(time);
+    expect(screen.getByText(/won't change the last visit/i)).toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText(/clinical observation/i),
+      'Called to review lab results.',
+    );
+    await user.click(screen.getByRole('button', { name: /^add note$/i }));
+    await waitFor(() => {
+      expect(api.addNote).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(api.addNote).mock.calls[0]?.[1].timestamp).toBeUndefined();
+  });
+
   it('displays patient chart, summary, adds SOAP-assisted note, and deletes note', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'assistNote').mockResolvedValue({
@@ -195,6 +224,10 @@ describe('Ascertain Health UI workflows', () => {
     await waitFor(() => {
       expect(api.addNote).toHaveBeenCalledTimes(1);
     });
+    // Encounter time is prefilled, so by default the note records a visit at save time.
+    const sent = vi.mocked(api.addNote).mock.calls[0]?.[1];
+    expect(sent?.timestamp).toEqual(expect.any(String));
+    expect(Date.now() - new Date(sent?.timestamp as string).getTime()).toBeLessThan(60_000);
 
     // Deleting a note now asks first; nothing is sent until the user confirms.
     await user.click(screen.getByRole('button', { name: /^delete .* note from /i }));

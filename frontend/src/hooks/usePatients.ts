@@ -132,6 +132,8 @@ export function useAddNote(patientId: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.summaryAll(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stats });
+      // The note can change this patient's last visit, which the roster shows and sorts by.
+      void qc.invalidateQueries({ queryKey: ['patients', 'list'] });
     },
   });
 }
@@ -146,6 +148,8 @@ export function useDeleteNote(patientId: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.summaryAll(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.detail(patientId) });
       void qc.invalidateQueries({ queryKey: queryKeys.stats });
+      // The note can change this patient's last visit, which the roster shows and sorts by.
+      void qc.invalidateQueries({ queryKey: ['patients', 'list'] });
     },
   });
 }
